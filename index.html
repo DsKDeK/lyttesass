@@ -91,8 +91,8 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
   <div class="sprog"><label for="sprog">Sprog</label><select id="sprog">
     <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
   </select></div>
-  <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojien. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 21</b></p>
+  <div class="knaprad"><button class="laas-knap" id="bip" type="button" hidden></button><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojien. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 22</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -232,11 +232,14 @@ setInterval(() => {
 }, 400);
 
 /* --- mikrofon: Chromes talegenkendelse.
-   Android: lytter én sætning ad gangen og starter straks forfra (Androids lange lytning går i stå efter første sætning).
-   Vagt: genstarter, hvis den ikke er startet igen, eller hvis den hænger uden at melde noget. --- */
+   Android bipper, hver gang mikrofonen startes. Standard er derfor «Færre bip»: lang lytning, og vagten genstarter kun,
+   hvis den har hængt i 12 sek. uden at melde noget. «Hver sætning» lytter én sætning ad gangen (mest pålidelig, men bipper).
+   Vagt: genstarter også, hvis den ikke er kommet i gang igen. --- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const ANDROID = /Android/i.test(navigator.userAgent);
-const HAENGER_EFTER = ANDROID ? 7000 : 15000;
+let faereBip = true; try { faereBip = localStorage.getItem("lyttesass-faerebip") !== "0"; } catch (e) {}
+const kortLytning = () => ANDROID && !faereBip;
+const haengerEfter = () => kortLytning() ? 7000 : 12000;
 let rec = null, skalLytte = false, aktiv = false, sidst = "", rk = 0, sidstForsoeg = 0, sidstLiv = 0, fejlI = 0;
 function status(t, kl) { $("status").textContent = t; $("status").className = "status" + (kl ? " " + kl : ""); }
 function saet(v) { $("mic").classList.toggle("lytter", v); $("mic").textContent = v ? "💅" : "🎤"; $("mic").setAttribute("aria-label", v ? "Stop lytning" : "Start lytning"); if (!v) $("lyd").classList.remove("on"); }
@@ -247,7 +250,7 @@ function start() {
   if (!skalLytte || aktiv) return;
   sidstForsoeg = sidstLiv = Date.now();
   const r = new SR(); rec = r;
-  r.lang = $("sprog").value; r.continuous = !ANDROID; r.interimResults = true; r.maxAlternatives = 1;
+  r.lang = $("sprog").value; r.continuous = !kortLytning(); r.interimResults = true; r.maxAlternatives = 1;
   const id = ++rk;
   r.onstart = r.onaudiostart = () => { if (rec !== r) return; aktiv = true; sidstLiv = Date.now(); fejlI = 0; saet(true); status("Lytter… sig noget sassy", "ok"); };
   r.onresult = ev => {
@@ -278,8 +281,12 @@ setInterval(() => {
   if (!skalLytte) return;
   const nu = Date.now();
   if (!aktiv && nu - sidstForsoeg > 1500) start();
-  else if (aktiv && nu - sidstLiv > HAENGER_EFTER) genstart();
+  else if (aktiv && nu - sidstLiv > haengerEfter()) genstart();
 }, 1000);
+/* bip-knap (kun Android): «Færre bip» = lang lytning, der kun genstarter, hvis den hænger i 12 sek. «Hver sætning» = lytter én sætning ad gangen (bipper ved hver sætning) */
+function bipTekst() { $("bip").textContent = faereBip ? "🔕 Færre bip" : "🔔 Hver sætning"; }
+if (ANDROID) { $("bip").hidden = false; bipTekst(); }
+$("bip").onclick = () => { faereBip = !faereBip; try { localStorage.setItem("lyttesass-faerebip", faereBip ? "1" : "0"); } catch (e) {} bipTekst(); if (aktiv) genstart(); };
 if (!SR) { status("Åbn siden i Chrome", "fejl"); $("hint").textContent = "Talegenkendelse virker i Chrome. Åbn linket i Chrome i stedet for Samsung Internet eller Claude."; $("mic").disabled = true; }
 $("mic").addEventListener("click", () => {
   if (!SR) return;
