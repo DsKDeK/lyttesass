@@ -124,9 +124,9 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 "use strict";
 const $ = id => document.getElementById(id);
 let antal = 0;
-function flyv(kombi, stor) {
+function flyv(kombi) {
   const sc = $("scene");
-  const mange = sc.childElementCount > 70; const n = mange ? 1 : (stor ? 6 : 3);
+  const mange = sc.childElementCount > 70; const n = mange ? 1 : 4;
   for (let i = 0; i < n; i++) {
     const e = document.createElement("div"); e.className = "flyv"; e.textContent = kombi;
     e.style.left = (5 + Math.random() * 80) + "vw"; e.style.fontSize = (38 + Math.random() * 60) + "px";
@@ -136,8 +136,8 @@ function flyv(kombi, stor) {
   }
 }
 const koe = []; let koeUr = null;
-function koer() { if (!koe.length) { koeUr = null; return; } const [x, stor] = koe.shift(); flyv(x, stor); koeUr = setTimeout(koer, koe.length > 6 ? 110 : 170); }
-function vis(k) { sidstVist = Date.now(); k.forEach((x, i) => koe.push([x, i === 0])); while (koe.length > 14) koe.shift(); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
+function koer() { if (!koe.length) { koeUr = null; return; } flyv(koe.shift()); koeUr = setTimeout(koer, koe.length > 6 ? 110 : 170); }
+function vis(k) { sidstVist = Date.now(); koe.push(...k); while (koe.length > 14) koe.shift(); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
 
 /* --- nøgleord: hvert ord, der bliver sagt, fyrer sine egne kombier --- */
 const NOEGLE = JSON.parse(document.getElementById("noegle").textContent);
