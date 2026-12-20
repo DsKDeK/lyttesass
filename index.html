@@ -24,8 +24,8 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 .tael{font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
 .noter-btn{background:var(--note);color:var(--note-ink);border:0;border-radius:999px;padding:9px 18px;font-weight:800}
 .scene{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.flyv{position:absolute;bottom:-120px;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;white-space:nowrap;line-height:1;filter:drop-shadow(0 6px 18px rgba(255,95,168,.35));animation:op var(--t,5s) cubic-bezier(.2,.7,.3,1) forwards}
-@keyframes op{0%{transform:translate(0,0) scale(.4) rotate(var(--r0,-8deg));opacity:0}12%{opacity:1;transform:translate(calc(var(--dx)*.2),-18vh) scale(1.1) rotate(0)}70%{opacity:1}100%{transform:translate(var(--dx),-118vh) scale(.9) rotate(var(--r1,10deg));opacity:0}}
+.flyv{position:absolute;bottom:-25vmin;left:50%;margin-left:-50vw;width:100vw;text-align:center;font-size:clamp(64px,24vmin,170px);font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;white-space:nowrap;line-height:1;filter:drop-shadow(0 6px 18px rgba(255,95,168,.35));animation:op 2.6s cubic-bezier(.3,.5,.5,1) forwards}
+@keyframes op{0%{transform:translate(0,0) scale(.5) rotate(var(--r0,-8deg));opacity:0}15%{opacity:1;transform:translate(calc(var(--dx)*.2),-30vh) scale(1.05) rotate(0)}80%{opacity:1}100%{transform:translate(var(--dx),-125vh) scale(.95) rotate(var(--r1,8deg));opacity:0}}
 .panel{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;z-index:10;width:min(520px,calc(100% - 32px));text-align:center}
 .mic{width:150px;height:150px;border-radius:50%;border:0;font-size:56px;color:#fff;background:linear-gradient(135deg,var(--pink),var(--lilla));box-shadow:0 12px 40px rgba(255,95,168,.45);display:flex;align-items:center;justify-content:center;position:relative}
 .mic.lytter::before,.mic.lytter::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:3px solid var(--pink);animation:puls 1.8s ease-out infinite}
@@ -84,7 +84,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
     <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
   </select></div>
   <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 11</b></p>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 12</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -124,20 +124,16 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 "use strict";
 const $ = id => document.getElementById(id);
 let antal = 0;
+/* --- én kombi ad gangen: glider roligt op gennem midten (passer til en lille rund skærm) --- */
+const TAKT = 2600;
 function flyv(kombi) {
-  const sc = $("scene");
-  const mange = sc.childElementCount > 70; const n = mange ? 1 : 4;
-  for (let i = 0; i < n; i++) {
-    const e = document.createElement("div"); e.className = "flyv"; e.textContent = kombi;
-    e.style.left = (5 + Math.random() * 80) + "vw"; e.style.fontSize = (38 + Math.random() * 60) + "px";
-    e.style.setProperty("--dx", (Math.random() * 30 - 15) + "vw"); e.style.setProperty("--r0", (Math.random() * 30 - 15) + "deg");
-    e.style.setProperty("--r1", (Math.random() * 40 - 20) + "deg"); e.style.setProperty("--t", (2.8 + Math.random() * 1.6) + "s");
-    e.style.animationDelay = (i * 0.08 + Math.random() * .15) + "s"; sc.append(e); setTimeout(() => e.remove(), 5000);
-  }
+  const e = document.createElement("div"); e.className = "flyv"; e.textContent = kombi;
+  e.style.setProperty("--dx", (Math.random() * 12 - 6) + "vw"); e.style.setProperty("--r0", (Math.random() * 16 - 8) + "deg"); e.style.setProperty("--r1", (Math.random() * 16 - 8) + "deg");
+  $("scene").append(e); setTimeout(() => e.remove(), 2800);
 }
 const koe = []; let koeUr = null;
-function koer() { if (!koe.length) { koeUr = null; return; } flyv(koe.shift()); koeUr = setTimeout(koer, koe.length > 6 ? 110 : 170); }
-function vis(k) { sidstVist = Date.now(); koe.push(...k); while (koe.length > 14) koe.shift(); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
+function koer() { if (!koe.length) { koeUr = null; return; } sidstVist = Date.now(); flyv(koe.shift()); koeUr = setTimeout(koer, TAKT); }
+function vis(k) { koe.push(...k); while (koe.length > 8) koe.shift(); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
 
 /* --- nøgleord: hvert ord, der bliver sagt, fyrer sine egne kombier --- */
 const NOEGLE = JSON.parse(document.getElementById("noegle").textContent);
@@ -159,7 +155,7 @@ const minde = []; let taler = false, sidstVist = 0, sidstLyd = 0;
 setInterval(() => {
   const nu = Date.now(); while (minde.length && nu - minde[0].tid > 10000) minde.shift();
   if (!skalLytte || !minde.length || koe.length) return;
-  if (!(taler || nu - sidstLyd < 3500) || nu - sidstVist < 520) return;
+  if (!(taler || nu - sidstLyd < 3500) || nu - sidstVist < TAKT) return;
   const nyeste = minde.slice(-6), x = nyeste[Math.floor(Math.pow(Math.random(), .6) * nyeste.length)];
   vis([traek(x.m.kombier)]);
 }, 260);
