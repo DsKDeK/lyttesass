@@ -296,7 +296,7 @@ function tilWhisper(samples, rate) {
 }
 
 /* --- lyd-analyse: stemmeaktivitet, sætninger til Whisper og lyd-stemning --- */
-let gulv = 0.01, iTale = false, stilleRammer = 0, saetning = [], forRul = [], historik = [], hoejtSiden = 0, hviskSiden = 0;
+let gulv = 0.01, snitStemme = 0, iTale = false, stilleRammer = 0, saetning = [], forRul = [], historik = [], hoejtSiden = 0, hviskSiden = 0;
 const RAMME = 4096;
 function rammeLyd(buf, rate) {
   let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
@@ -316,7 +316,8 @@ function rammeLyd(buf, rate) {
   } else $("lyd").classList.remove("on");
   if (iTale && saetning.length * RAMME / rate > 6) afslutSaetning(rate, true);
   forRul.push(kopi); if (forRul.length > 3) forRul.shift();
-  lydStemning(over, stemme, nu);
+  if (stemme) snitStemme = snitStemme ? snitStemme * .97 + rms * .03 : rms;
+  lydStemning(over, stemme, nu, rms);
 }
 function afslutSaetning(rate, fortsaet) {
   const laengde = saetning.length * RAMME / rate;
@@ -325,7 +326,7 @@ function afslutSaetning(rate, fortsaet) {
 }
 /* lyd-stemning: grin = mange korte lydstød i rytme; højt udbrud = meget højt; hvisken = svag stemme længe */
 let sidstLydStemning = 0;
-function lydStemning(over, stemme, nu) {
+function lydStemning(over, stemme, nu, rms) {
   if (nu - sidstLydStemning < 2500) return;
   /* grin: mindst 5 kraftige stød (8x baggrundslyden) med næsten stille ind imellem og jævn rytme */
   const top = []; for (let i = 1; i < historik.length - 1; i++) { const h = historik[i]; if (h.v > 8 && h.v >= historik[i - 1].v && h.v >= historik[i + 1].v) top.push(i); }
@@ -337,7 +338,8 @@ function lydStemning(over, stemme, nu) {
     grin = dyb && gns > 140 && gns < 380 && spred < gns * .35;
   }
   if (grin) { sidstLydStemning = nu; lydGiv("griner", 3); return; }
-  if (over > 18) { if (!hoejtSiden) hoejtSiden = nu; if (nu - hoejtSiden > 400) { sidstLydStemning = nu; hoejtSiden = 0; lydGiv("chok", 2); return; } } else hoejtSiden = 0;
+  /* højt udbrud: mindst 2,5 gange højere end den normale snak de sidste sekunder */
+  if (stemme && snitStemme && rms > snitStemme * 2.5 && over > 12) { if (!hoejtSiden) hoejtSiden = nu; if (nu - hoejtSiden > 400) { sidstLydStemning = nu; hoejtSiden = 0; lydGiv("chok", 2); return; } } else hoejtSiden = 0;
   if (stemme && over < 4.5) { if (!hviskSiden) hviskSiden = nu; if (nu - hviskSiden > 1800) { sidstLydStemning = nu; hviskSiden = 0; lydGiv("fnis", 1); } } else hviskSiden = 0;
 }
 function lydGiv(st, vaegt) { const nu = Date.now(); if (nuStemning === "sover") visStemning("vaagner", "", nu, 0); if (!venter || vaegt >= venter.vaegt) venter = { stemning: st, ekstra: "", vaegt, tid: nu }; vaelg(nu); }
@@ -374,7 +376,7 @@ document.addEventListener("visibilitychange", () => {
   let lyd; try { status("Test: henter lydfil…"); const ab = await (await fetch(url)).arrayBuffer(); const tc = new AudioContext(); lyd = await tc.decodeAudioData(ab); }
   catch (e) { status("Test: lydfilen kunne ikke hentes: " + e.message, "fejl"); return; }
   const data = lyd.getChannelData(0), rate = lyd.sampleRate; skalLytte = true; sidstTale = Date.now(); startAI();
-  window.__testLog = []; const gl = lyt; lyt = (k, t) => { window.__testLog.push(t); gl(k, t); };
+  window.__testLog = []; const gl = lyt; lyt = (k, t) => { window.__testLog.push(t); $("hint").textContent = "Hørt: " + window.__testLog.slice(-3).join(" | "); gl(k, t); };
   for (let i = 0; i + RAMME <= data.length; i += RAMME) { rammeLyd(data.subarray(i, i + RAMME), rate); await new Promise(r => setTimeout(r, RAMME / rate * 1000)); }
   for (let k = 0; k < 10; k++) { rammeLyd(new Float32Array(RAMME), rate); await new Promise(r => setTimeout(r, 85)); }
 })();
