@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lytte-Sass</title>
 <meta name="theme-color" content="#120a1c">
-<meta name="claude:search" content="Et sjovt live emoji-show, der lytter med mikrofonen og viser én stor emoji, der følger stemningen i det, der bliver sagt. Ingen ord vises, kun emojien. Virker i Chrome på telefonen og computeren. Rund skærm og en tæller over stemningsskift.">
+<meta name="claude:search" content="Et sjovt live emoji-show, der lytter med mikrofonen og viser én stor emoji, der følger stemningen i det, der bliver sagt. Ingen ord vises, kun emojien. Lytter direkte på mikrofonen uden bip og forstår tale med Whisper-AI på telefonen. Rund skærm og en tæller over stemningsskift.">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <style>
 /* Layout: mørk baggrund, topbjælke, rund skærm med stemnings-emojien, kontrolpanel nederst i midten */
@@ -91,8 +91,8 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
   <div class="sprog"><label for="sprog">Sprog</label><select id="sprog">
     <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
   </select></div>
-  <div class="knaprad"><button class="laas-knap" id="bip" type="button" hidden></button><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojien. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 22</b></p>
+  <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. Første gang hentes AI-ørerne (ca. 100 MB – brug wifi). «Fuldskærm og lås» viser kun emojien. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 23</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -182,7 +182,7 @@ function visStemning(st, ekstra, nu, vaegt) {
   antal++; $("tael").textContent = antal + " skift";
 }
 /* ny tekst: hvert fund tæller kun én gang pr. sætning, så stemningen ikke hopper, mens sætningen vokser */
-function lyt(noegle, tekst) {
+let lyt = function (noegle, tekst) {
   const nu = Date.now(); sidstTale = nu; puls();
   if (nuStemning === "sover") visStemning("vaagner", "", nu, 0);
   const t = " " + String(tekst).toLowerCase().replace(/[.,!?;:"()]/g, " ") + " ";
@@ -198,7 +198,7 @@ function lyt(noegle, tekst) {
   if (!bedst && !set.size) for (const [rx, st] of TONE) if (rx.test(t)) { set.add(st); bedst = { stemning: st, ekstra: "", vaegt: 2 }; break; }
   if (bedst && (!venter || bedst.vaegt >= venter.vaegt)) venter = { ...bedst, tid: nu };
   vaelg(nu);
-}
+};
 const saetninger = new Map();
 function set_for(noegle) { if (!saetninger.has(noegle)) { saetninger.set(noegle, new Set()); if (saetninger.size > 30) saetninger.delete(saetninger.keys().next().value); } return saetninger.get(noegle); }
 function vaelg(nu) {
@@ -231,74 +231,152 @@ setInterval(() => {
   if (nuStemning === "rolig" && nu - blinkUr > 9000) { blinkUr = nu; if (Math.random() < .4) BEVAEG.blink(); }
 }, 400);
 
-/* --- mikrofon: Chromes talegenkendelse.
-   Android bipper, hver gang mikrofonen startes. Standard er derfor «Færre bip»: lang lytning, og vagten genstarter kun,
-   hvis den har hængt i 12 sek. uden at melde noget. «Hver sætning» lytter én sætning ad gangen (mest pålidelig, men bipper).
-   Vagt: genstarter også, hvis den ikke er kommet i gang igen. --- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const ANDROID = /Android/i.test(navigator.userAgent);
-let faereBip = true; try { faereBip = localStorage.getItem("lyttesass-faerebip") !== "0"; } catch (e) {}
-const kortLytning = () => ANDROID && !faereBip;
-const haengerEfter = () => kortLytning() ? 7000 : 12000;
-let rec = null, skalLytte = false, aktiv = false, sidst = "", rk = 0, sidstForsoeg = 0, sidstLiv = 0, fejlI = 0;
+/* --- MIKROFON UDEN BIP: appen tager lyden direkte fra mikrofonen (ingen Chrome-talegenkendelse, derfor ingen bip).
+   1) Lyd-stemning: hvert 85. ms måles lyden – snak, grin, høje udbrud og hvisken giver stemning med det samme.
+   2) Whisper-AI (kører på telefonen i en baggrundstråd): hver sætning, der bliver sagt, laves om til tekst og går gennem nøgleordene. --- */
+let skalLytte = false, ctx = null, strom = null, proc = null, analyser = null;
 function status(t, kl) { $("status").textContent = t; $("status").className = "status" + (kl ? " " + kl : ""); }
 function saet(v) { $("mic").classList.toggle("lytter", v); $("mic").textContent = v ? "💅" : "🎤"; $("mic").setAttribute("aria-label", v ? "Stop lytning" : "Start lytning"); if (!v) $("lyd").classList.remove("on"); }
 try { const s = localStorage.getItem("lyttesass-sprog"); if (s) $("sprog").value = s; } catch (e) {}
-$("sprog").addEventListener("change", () => { try { localStorage.setItem("lyttesass-sprog", $("sprog").value); } catch (e) {} if (rec && aktiv) genstart(); });
-function genstart() { const g = rec; rec = null; aktiv = false; if (g) { g.onend = g.onerror = g.onresult = null; try { g.abort(); } catch (e) {} } if (skalLytte) start(); }
-function start() {
-  if (!skalLytte || aktiv) return;
-  sidstForsoeg = sidstLiv = Date.now();
-  const r = new SR(); rec = r;
-  r.lang = $("sprog").value; r.continuous = !kortLytning(); r.interimResults = true; r.maxAlternatives = 1;
-  const id = ++rk;
-  r.onstart = r.onaudiostart = () => { if (rec !== r) return; aktiv = true; sidstLiv = Date.now(); fejlI = 0; saet(true); status("Lytter… sig noget sassy", "ok"); };
-  r.onresult = ev => {
-    if (rec !== r) return;
-    sidstLiv = Date.now(); $("lyd").classList.add("on");
-    for (let i = ev.resultIndex; i < ev.results.length; i++) {
-      const res = ev.results[i], t = res[0].transcript.trim();
-      if (!t) continue;
-      if (res.isFinal) { if (t !== sidst) { sidst = t; lyt("r" + id + "-" + i, t); } $("lyd").classList.remove("on"); }
-      else lyt("r" + id + "-" + i, t);
+$("sprog").addEventListener("change", () => { try { localStorage.setItem("lyttesass-sprog", $("sprog").value); } catch (e) {} });
+const WHISPER_SPROG = { "da-DK": "danish", "en-US": "english", "ar-SA": "arabic", "tr-TR": "turkish", "pl-PL": "polish", "uk-UA": "ukrainian", "de-DE": "german", "es-ES": "spanish", "fa-IR": "persian", "so-SO": "somali" };
+
+/* --- Whisper i en baggrundstråd --- */
+const WORKER_KODE = `
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1";
+env.allowLocalModels = false;
+let asr = null;
+self.onmessage = async (e) => {
+  const d = e.data;
+  try {
+    if (d.type === "load") {
+      let gpu = false;
+      try { gpu = !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter()); } catch (x) {}
+      const model = gpu ? "onnx-community/whisper-base" : "onnx-community/whisper-tiny";
+      asr = await pipeline("automatic-speech-recognition", model, {
+        device: gpu ? "webgpu" : "wasm",
+        dtype: gpu ? { encoder_model: "fp32", decoder_model_merged: "q4" } : "q8",
+        progress_callback: (p) => { if (p.status === "progress" && p.total) self.postMessage({ type: "hent", fil: p.file, loaded: p.loaded, total: p.total }); }
+      });
+      self.postMessage({ type: "klar", gpu });
+    } else if (d.type === "lyd" && asr) {
+      const out = await asr(d.audio, { language: d.sprog, task: "transcribe" });
+      self.postMessage({ type: "tekst", tekst: (out && out.text) || "", id: d.id });
     }
+  } catch (err) { self.postMessage({ type: "fejl", besked: String(err && err.message || err) }); }
+};`;
+let worker = null, aiKlar = false, aiOptaget = false, naesteLyd = null, segId = 0;
+const hentet = {};
+function startAI() {
+  if (worker) return;
+  try { worker = new Worker(URL.createObjectURL(new Blob([WORKER_KODE], { type: "text/javascript" })), { type: "module" }); }
+  catch (e) { status("AI'en kunne ikke starte – lyd-stemning kører", "fejl"); return; }
+  worker.onmessage = e => {
+    const d = e.data;
+    if (d.type === "hent") { hentet[d.fil] = [d.loaded, d.total]; let l = 0, t = 0; for (const k in hentet) { l += hentet[k][0]; t += hentet[k][1]; } if (!aiKlar) status("Henter AI-ørerne… " + Math.round(100 * l / t) + " % (kun første gang)"); }
+    else if (d.type === "klar") { aiKlar = true; status(d.gpu ? "Lytter… AI-ørerne er klar ✨" : "Lytter… AI-ørerne kører i sparetilstand", "ok"); sendNaeste(); }
+    else if (d.type === "tekst") { aiOptaget = false; const t = renTekst(d.tekst); if (t) lyt("w" + d.id, t); sendNaeste(); }
+    else if (d.type === "fejl") { aiOptaget = false; if (!aiKlar) status("AI'en kunne ikke hentes – lyd-stemning kører", "fejl"); sendNaeste(); }
   };
-  r.onerror = ev => {
-    if (rec !== r) return;
-    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { skalLytte = false; saet(false); status("Mikrofonen er ikke tilladt", "fejl"); $("hint").textContent = "Tryk på hængelåsen ved adressen i Chrome → Tilladelser → Mikrofon → Tillad. Genindlæs bagefter."; }
-    else if (ev.error === "network") { fejlI++; status("Ingen forbindelse – prøver igen…", "fejl"); }
-    else if (ev.error === "audio-capture") { fejlI++; status("Mikrofonen er optaget af en anden app", "fejl"); }
-  };
-  r.onend = () => {
-    if (rec !== r) return;
-    aktiv = false;
-    if (skalLytte) setTimeout(start, fejlI ? Math.min(3000, 400 * fejlI) : 150);
-    else { saet(false); status("Stoppet. Tryk for at lytte igen"); }
-  };
-  try { r.start(); } catch (e) { aktiv = false; }
+  worker.onerror = () => { if (!aiKlar) status("AI'en kunne ikke hentes – lyd-stemning kører", "fejl"); };
+  worker.postMessage({ type: "load" });
 }
-setInterval(() => {
-  if (!skalLytte) return;
-  const nu = Date.now();
-  if (!aktiv && nu - sidstForsoeg > 1500) start();
-  else if (aktiv && nu - sidstLiv > haengerEfter()) genstart();
-}, 1000);
-/* bip-knap (kun Android): «Færre bip» = lang lytning, der kun genstarter, hvis den hænger i 12 sek. «Hver sætning» = lytter én sætning ad gangen (bipper ved hver sætning) */
-function bipTekst() { $("bip").textContent = faereBip ? "🔕 Færre bip" : "🔔 Hver sætning"; }
-if (ANDROID) { $("bip").hidden = false; bipTekst(); }
-$("bip").onclick = () => { faereBip = !faereBip; try { localStorage.setItem("lyttesass-faerebip", faereBip ? "1" : "0"); } catch (e) {} bipTekst(); if (aktiv) genstart(); };
-if (!SR) { status("Åbn siden i Chrome", "fejl"); $("hint").textContent = "Talegenkendelse virker i Chrome. Åbn linket i Chrome i stedet for Samsung Internet eller Claude."; $("mic").disabled = true; }
-$("mic").addEventListener("click", () => {
-  if (!SR) return;
-  if (skalLytte) { skalLytte = false; const g = rec; rec = null; aktiv = false; if (g) { g.onend = null; try { g.stop(); } catch (e) {} } saet(false); status("Stoppet. Tryk for at lytte igen"); return; }
-  skalLytte = true; fejlI = 0; sidstTale = Date.now(); status("Starter mikrofonen…"); start();
+/* Whisper finder nogle gange på tekst i stilhed eller musik (fx «Undertekster af …») – det sorteres fra */
+const FANTASI = /(undertekst|tekstning|tekster af|tak fordi (du|i) (så|lyttede|kiggede)|abonn|subscribe|thanks for watching|thank you for watching|amara|www\.|\.com|♪)/i;
+function renTekst(t) { t = String(t || "").trim(); if (t.length < 2 || FANTASI.test(t) || /^(\W|\s)+$/.test(t)) return ""; return t; }
+function sendNaeste() {
+  if (!aiKlar || aiOptaget || !naesteLyd) return;
+  aiOptaget = true; const l = naesteLyd; naesteLyd = null;
+  worker.postMessage({ type: "lyd", audio: l, sprog: WHISPER_SPROG[$("sprog").value] || "danish", id: ++segId }, [l.buffer]);
+}
+function tilWhisper(samples, rate) {
+  const faktor = rate / 16000, n = Math.floor(samples.length / faktor), ud = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * faktor), b = Math.min(samples.length, Math.floor((i + 1) * faktor)); let s = 0; for (let j = a; j < b; j++) s += samples[j]; ud[i] = s / Math.max(1, b - a); }
+  naesteLyd = ud; sendNaeste();
+}
+
+/* --- lyd-analyse: stemmeaktivitet, sætninger til Whisper og lyd-stemning --- */
+let gulv = 0.01, iTale = false, stilleRammer = 0, saetning = [], forRul = [], historik = [], hoejtSiden = 0, hviskSiden = 0;
+const RAMME = 4096;
+function rammeLyd(buf, rate) {
+  let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+  const rms = Math.sqrt(sum / buf.length);
+  gulv = rms < gulv ? gulv * .9 + rms * .1 : gulv * .998 + rms * .002;
+  const over = rms / Math.max(gulv, 1e-4), stemme = over > 2.8 && rms > .004;
+  const nu = Date.now(), kopi = new Float32Array(buf);
+  historik.push({ t: nu, v: over }); while (historik.length && nu - historik[0].t > 1800) historik.shift();
+  /* sætninger til Whisper: start ved stemme, slut efter ~0,5 sek. stilhed eller 6 sek. */
+  if (stemme) {
+    sidstTale = nu; $("lyd").classList.add("on");
+    if (!iTale) { iTale = true; saetning = forRul.slice(); }
+    stilleRammer = 0; saetning.push(kopi);
+  } else if (iTale) {
+    saetning.push(kopi); stilleRammer++;
+    if (stilleRammer >= Math.ceil(.5 * rate / RAMME)) afslutSaetning(rate);
+  } else $("lyd").classList.remove("on");
+  if (iTale && saetning.length * RAMME / rate > 6) afslutSaetning(rate, true);
+  forRul.push(kopi); if (forRul.length > 3) forRul.shift();
+  lydStemning(over, stemme, nu);
+}
+function afslutSaetning(rate, fortsaet) {
+  const laengde = saetning.length * RAMME / rate;
+  if (laengde >= .6) { const alt = new Float32Array(saetning.length * RAMME); saetning.forEach((b, i) => alt.set(b, i * RAMME)); tilWhisper(alt, rate); }
+  saetning = []; if (!fortsaet) { iTale = false; stilleRammer = 0; }
+}
+/* lyd-stemning: grin = mange korte lydstød i rytme; højt udbrud = meget højt; hvisken = svag stemme længe */
+let sidstLydStemning = 0;
+function lydStemning(over, stemme, nu) {
+  if (nu - sidstLydStemning < 2500) return;
+  /* grin: mindst 5 kraftige stød (8x baggrundslyden) med næsten stille ind imellem og jævn rytme */
+  const top = []; for (let i = 1; i < historik.length - 1; i++) { const h = historik[i]; if (h.v > 8 && h.v >= historik[i - 1].v && h.v >= historik[i + 1].v) top.push(i); }
+  let grin = false;
+  if (top.length >= 5) {
+    const afst = []; let dyb = true;
+    for (let k = 1; k < top.length; k++) { afst.push(historik[top[k]].t - historik[top[k - 1]].t); let min = Infinity; for (let i = top[k - 1]; i <= top[k]; i++) min = Math.min(min, historik[i].v); if (min > 3) dyb = false; }
+    const gns = afst.reduce((a, b) => a + b, 0) / afst.length, spred = Math.sqrt(afst.reduce((a, b) => a + (b - gns) ** 2, 0) / afst.length);
+    grin = dyb && gns > 140 && gns < 380 && spred < gns * .35;
+  }
+  if (grin) { sidstLydStemning = nu; lydGiv("griner", 3); return; }
+  if (over > 18) { if (!hoejtSiden) hoejtSiden = nu; if (nu - hoejtSiden > 400) { sidstLydStemning = nu; hoejtSiden = 0; lydGiv("chok", 2); return; } } else hoejtSiden = 0;
+  if (stemme && over < 4.5) { if (!hviskSiden) hviskSiden = nu; if (nu - hviskSiden > 1800) { sidstLydStemning = nu; hviskSiden = 0; lydGiv("fnis", 1); } } else hviskSiden = 0;
+}
+function lydGiv(st, vaegt) { const nu = Date.now(); if (nuStemning === "sover") visStemning("vaagner", "", nu, 0); if (!venter || vaegt >= venter.vaegt) venter = { stemning: st, ekstra: "", vaegt, tid: nu }; vaelg(nu); }
+
+async function startLyd() {
+  strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const kilde = ctx.createMediaStreamSource(strom);
+  proc = ctx.createScriptProcessor(RAMME, 1, 1);
+  const stille = ctx.createGain(); stille.gain.value = 0;
+  proc.onaudioprocess = e => { if (skalLytte) rammeLyd(e.inputBuffer.getChannelData(0), ctx.sampleRate); };
+  kilde.connect(proc); proc.connect(stille); stille.connect(ctx.destination);
+}
+function stopLyd() { try { proc && proc.disconnect(); } catch (e) {} try { strom && strom.getTracks().forEach(t => t.stop()); } catch (e) {} try { ctx && ctx.close(); } catch (e) {} proc = strom = ctx = null; iTale = false; saetning = []; }
+const kanLytte = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+if (!kanLytte) { status("Åbn siden i Chrome", "fejl"); $("mic").disabled = true; }
+$("mic").addEventListener("click", async () => {
+  if (!kanLytte) return;
+  if (skalLytte) { skalLytte = false; stopLyd(); saet(false); status("Stoppet. Tryk for at lytte igen"); return; }
+  status("Starter mikrofonen…");
+  try { await startLyd(); }
+  catch (e) { status("Mikrofonen er ikke tilladt", "fejl"); $("hint").textContent = "Tryk på hængelåsen ved adressen i Chrome → Tilladelser → Mikrofon → Tillad. Genindlæs bagefter."; return; }
+  skalLytte = true; sidstTale = Date.now(); saet(true); status(aiKlar ? "Lytter… sig noget sassy" : "Lytter… (lyd-stemning)", "ok"); startAI();
   if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !skalLytte) return;
   if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
-  genstart();
+  if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
 });
+/* test: ?test=<lydfil> afspiller en lydfil gennem samme vej som mikrofonen (bruges kun til test) */
+(async () => {
+  const url = new URLSearchParams(location.search).get("test"); if (!url) return;
+  const ab = await (await fetch(url)).arrayBuffer(); const tc = new AudioContext(); const lyd = await tc.decodeAudioData(ab);
+  const data = lyd.getChannelData(0), rate = lyd.sampleRate; skalLytte = true; sidstTale = Date.now(); startAI();
+  window.__testLog = []; const gl = lyt; lyt = (k, t) => { window.__testLog.push(t); gl(k, t); };
+  for (let i = 0; i + RAMME <= data.length; i += RAMME) { rammeLyd(data.subarray(i, i + RAMME), rate); await new Promise(r => setTimeout(r, RAMME / rate * 1000)); }
+  for (let k = 0; k < 10; k++) { rammeLyd(new Float32Array(RAMME), rate); await new Promise(r => setTimeout(r, 85)); }
+})();
 
 /* --- fuldskærm og lås --- */
 const LS = { kode: "lyttesass-kode", bio: "lyttesass-bio" };
