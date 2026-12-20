@@ -371,7 +371,8 @@ document.addEventListener("visibilitychange", () => {
 /* test: ?test=<lydfil> afspiller en lydfil gennem samme vej som mikrofonen (bruges kun til test) */
 (async () => {
   const url = new URLSearchParams(location.search).get("test"); if (!url) return;
-  const ab = await (await fetch(url)).arrayBuffer(); const tc = new AudioContext(); const lyd = await tc.decodeAudioData(ab);
+  let lyd; try { status("Test: henter lydfil…"); const ab = await (await fetch(url)).arrayBuffer(); const tc = new AudioContext(); lyd = await tc.decodeAudioData(ab); }
+  catch (e) { status("Test: lydfilen kunne ikke hentes: " + e.message, "fejl"); return; }
   const data = lyd.getChannelData(0), rate = lyd.sampleRate; skalLytte = true; sidstTale = Date.now(); startAI();
   window.__testLog = []; const gl = lyt; lyt = (k, t) => { window.__testLog.push(t); gl(k, t); };
   for (let i = 0; i + RAMME <= data.length; i += RAMME) { rammeLyd(data.subarray(i, i + RAMME), rate); await new Promise(r => setTimeout(r, RAMME / rate * 1000)); }
