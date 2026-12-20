@@ -26,7 +26,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 .scene{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .flyv{position:absolute;bottom:-120px;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;white-space:nowrap;line-height:1;filter:drop-shadow(0 6px 18px rgba(255,95,168,.35));animation:op var(--t,5s) cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes op{0%{transform:translate(0,0) scale(.4) rotate(var(--r0,-8deg));opacity:0}12%{opacity:1;transform:translate(calc(var(--dx)*.2),-18vh) scale(1.1) rotate(0)}70%{opacity:1}100%{transform:translate(var(--dx),-118vh) scale(.9) rotate(var(--r1,10deg));opacity:0}}
-.boom{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;font-size:clamp(90px,16vw,220px);white-space:nowrap;animation:boom 2.4s ease-out forwards}
+.boom{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;font-size:clamp(90px,16vw,220px);white-space:nowrap;animation:boom 1.5s ease-out forwards}
 @keyframes boom{0%{transform:translate(-50%,-50%) scale(.2) rotate(-12deg);opacity:0}18%{transform:translate(-50%,-50%) scale(1.15) rotate(4deg);opacity:1}30%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1}100%{transform:translate(-50%,-62%) scale(1.05);opacity:0}}
 .panel{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;z-index:10;width:min(520px,calc(100% - 32px));text-align:center}
 .mic{width:150px;height:150px;border-radius:50%;border:0;font-size:56px;color:#fff;background:linear-gradient(135deg,var(--pink),var(--lilla));box-shadow:0 12px 40px rgba(255,95,168,.45);display:flex;align-items:center;justify-content:center;position:relative}
@@ -51,7 +51,7 @@ body.tlf-mode .boom{top:62%}
 .sprog{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--muted)}
 .sprog select{font:inherit;color:var(--ink);background:#170c1f;border:1px solid #3d2648;border-radius:999px;padding:6px 12px}
 .laas-knap{border:1px solid #3d2648;background:rgba(23,12,31,.8);border-radius:999px;padding:9px 18px;font-weight:800}
-.hjoerne{position:fixed;right:10px;bottom:10px;z-index:40;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);font-size:18px;opacity:.35;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.hjoerne{position:fixed;right:12px;bottom:12px;z-index:60;width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);font-size:24px;opacity:.6;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
 .hjoerne.holder{opacity:1;box-shadow:0 0 0 4px var(--pink)}
 body.laast .top,body.laast .panel{display:none}
 body.laast .hjoerne{display:block}
@@ -64,7 +64,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 .tastatur{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tastatur button{border:1px solid #3d2648;background:#170c1f;border-radius:14px;padding:14px 0;font-size:22px;font-weight:700}
 .fejltekst{color:var(--fejl)!important;font-weight:700;text-align:center}
-.slor{position:fixed;inset:0;background:rgba(5,2,10,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+.slor{position:fixed;inset:0;z-index:70!important;background:rgba(5,2,10,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
 .slor[hidden]{display:none}
 .pop{background:#22142c;border:1px solid #3d2648;border-radius:22px;width:min(520px,100%);max-height:88vh;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
 .pop>*{flex-shrink:0}.pop h3{margin:0;font-size:21px}.pop p{margin:0;color:var(--muted);font-size:14px}
@@ -95,9 +95,9 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
     <p class="hint">Tryk i feltet og så på mikrofonen 🎤 på tastaturet. Tal løs. Emojierne kommer efter hver sætning.</p>
   </div>
   <button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Hold på 🔒 i hjørnet for at låse op.</p>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op.</p>
 </div>
-<button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: hold fingeren nede">🔒</button>
+<button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
   <div class="pop" role="dialog" aria-modal="true" aria-labelledby="kode-titel">
     <h3 id="kode-titel">Lås op</h3>
@@ -112,7 +112,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 <div class="slor" id="opsaet-slor" hidden>
   <div class="pop" role="dialog" aria-modal="true" aria-labelledby="opsaet-titel">
     <h3 id="opsaet-titel">Vælg din lås</h3>
-    <p>Når skærmen er låst, kan ingen trykke på noget. Du låser op ved at holde fingeren på den lille 🔒 i hjørnet i 2 sekunder.</p>
+    <p>Når skærmen er låst, kan ingen trykke på noget. Du låser op ved at trykke 3 gange hurtigt på den lille 🔒 nederst til højre.</p>
     <button type="button" class="stor" id="bio-opsaet">👆 Brug fingeraftryk eller ansigt</button>
     <p id="bio-svar" class="lille"></p>
     <p style="margin-top:6px"><b>Reservekode (4 cifre)</b>, hvis fingeraftryk ikke virker:</p>
@@ -140,17 +140,17 @@ const roligt = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let antal = 0;
 function flyv(kombi, stor) {
   const sc = $("scene");
-  if (stor || roligt) { const b = document.createElement("div"); b.className = "boom"; b.textContent = kombi; sc.append(b); setTimeout(() => b.remove(), 2500); if (roligt) return; }
+  if (stor || roligt) { const b = document.createElement("div"); b.className = "boom"; b.textContent = kombi; sc.append(b); setTimeout(() => b.remove(), 1600); if (roligt) return; }
   const n = stor ? 7 : 4;
   for (let i = 0; i < n; i++) {
     const e = document.createElement("div"); e.className = "flyv"; e.textContent = kombi;
     e.style.left = (5 + Math.random() * 80) + "vw"; e.style.fontSize = (38 + Math.random() * 60) + "px";
     e.style.setProperty("--dx", (Math.random() * 30 - 15) + "vw"); e.style.setProperty("--r0", (Math.random() * 30 - 15) + "deg");
-    e.style.setProperty("--r1", (Math.random() * 40 - 20) + "deg"); e.style.setProperty("--t", (4 + Math.random() * 2.5) + "s");
-    e.style.animationDelay = (i * 0.18 + Math.random() * .3) + "s"; sc.append(e); setTimeout(() => e.remove(), 8000);
+    e.style.setProperty("--r1", (Math.random() * 40 - 20) + "deg"); e.style.setProperty("--t", (2.8 + Math.random() * 1.6) + "s");
+    e.style.animationDelay = (i * 0.08 + Math.random() * .15) + "s"; sc.append(e); setTimeout(() => e.remove(), 5000);
   }
 }
-function vis(k) { k.forEach((x, i) => setTimeout(() => flyv(x, i === 0), i * (k.length > 3 ? 380 : 650))); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
+function vis(k) { k.forEach((x, i) => setTimeout(() => flyv(x, i === 0), i * 160)); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
 
 /* --- vælg kombier uden AI: ord i sætningen matches mod noterne, plus nøgleord på flere sprog --- */
 const ORD = t => (String(t).toLowerCase().match(/[\p{L}]{3,}/gu) || []);
@@ -189,18 +189,21 @@ const MATCH = NOEGLE.map(([navn, trig, kombier]) => {
   const dele = trig.map(t => (!/[\s'’&\d-]/.test(t) && t.length >= 4) ? esc(t) + "\\p{L}*" : esc(t));
   return { navn, kombier, rx: new RegExp("(?<![\\p{L}\\d])(?:" + dele.join("|") + ")(?![\\p{L}\\d])", "u") };
 });
+const ALLE = [...new Set(NOEGLE.flatMap(x => x[2]))];
 const senest = [];
 function traek(kombier) {
   const fri = kombier.filter(k => !senest.includes(k)); const k = (fri.length ? fri : kombier)[Math.floor(Math.random() * (fri.length ? fri.length : kombier.length))];
-  senest.push(k); if (senest.length > 30) senest.shift(); return k;
+  senest.push(k); if (senest.length > 80) senest.shift(); return k;
 }
 function fund(tekst) { const t = " " + String(tekst).toLowerCase().replace(/[.,!?;:"()]/g, " ") + " "; return MATCH.filter(m => m.rx.test(t)); }
 const fyret = new Map();
 function lyt(noegle, tekst, slut) {
   if (!fyret.has(noegle)) fyret.set(noegle, new Set());
   const set = fyret.get(noegle), nye = [];
-  fund(tekst).forEach(m => { if (!set.has(m.navn)) { set.add(m.navn); nye.push(traek(m.kombier)); } });
-  if (slut && !set.size && tekst.trim()) nye.push(...vaelg(tekst).slice(0, 2));
+  fund(tekst).forEach(m => { if (!set.has(m.navn)) { set.add(m.navn); nye.push(traek(m.kombier), traek(m.kombier)); } });
+  const ord = (String(tekst).match(/[\p{L}\d]+/gu) || []).length, sidstOrd = set.ord || 0;
+  if (ord - sidstOrd >= 3) { set.ord = ord; if (!nye.length) nye.push(traek(ALLE)); }
+  if (slut && !nye.length && !set.size && tekst.trim()) nye.push(traek(ALLE), traek(ALLE));
   if (nye.length) vis(nye);
   if (slut) fyret.delete(noegle);
 }
@@ -280,14 +283,22 @@ $("laas").onclick = () => { if (lsG(LS.kode) || lsG(LS.bio)) laas(); else opsaet
 $("laas").addEventListener("contextmenu", e => { e.preventDefault(); opsaet(); });
 addEventListener("popstate", () => { if (document.body.classList.contains("laast")) { try { history.pushState({ laast: 1 }, ""); } catch (e) {} } });
 document.addEventListener("contextmenu", e => { if (document.body.classList.contains("laast")) e.preventDefault(); });
-let holdUr = null;
-$("hjoerne").addEventListener("pointerdown", e => { e.preventDefault(); $("hjoerne").classList.add("holder"); holdUr = setTimeout(() => { $("hjoerne").classList.remove("holder"); visKode(); }, 2000); });
-["pointerup", "pointercancel", "pointerleave"].forEach(t => $("hjoerne").addEventListener(t, () => { clearTimeout(holdUr); $("hjoerne").classList.remove("holder"); }));
+let tryk = [], holdUr = null;
+function trykLaas(e) {
+  if (e) e.preventDefault();
+  const nu = Date.now(); tryk = tryk.filter(t => nu - t < 1500); tryk.push(nu);
+  $("hjoerne").classList.add("holder"); setTimeout(() => $("hjoerne").classList.remove("holder"), 150);
+  if (tryk.length >= 3) { tryk = []; visKode(); }
+}
+$("hjoerne").addEventListener("click", trykLaas);
+$("hjoerne").addEventListener("touchstart", () => { clearTimeout(holdUr); holdUr = setTimeout(visKode, 1200); }, { passive: true });
+["touchend", "touchcancel"].forEach(t => $("hjoerne").addEventListener(t, () => clearTimeout(holdUr)));
 let indtastet = "", forsoeg = 0;
 function visKode() {
   indtastet = ""; prikker($("prikker"), 0); $("kode-fejl").hidden = true;
   $("bio").hidden = !(kanBio && lsG(LS.bio)); $("prikker").hidden = $("tastatur").hidden = !lsG(LS.kode);
-  $("kode-slor").hidden = false; if (!$("bio").hidden) $("bio").click();
+  if ($("prikker").hidden && $("bio").hidden) { laasOp(); return; }
+  $("kode-slor").hidden = false;
 }
 $("bio").onclick = async () => {
   try {
