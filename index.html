@@ -383,7 +383,7 @@ function sendVindue(sek) {
    Baggrundslyden måles som de 10 % svageste lydbidder de sidste 8 sekunder. Så bliver den ved med at høre stemmer,
    også når der bliver snakket uafbrudt (fx en film), fordi der altid er små pauser mellem ordene. */
 const RAMME = 2048, ABS_MIN = .0015;
-let gulv = .003, gulvData = [], gulvN = 0, snitStemme = 0, taltSidenSendt = 0, stilleTid = 0, historik = [], hviskSiden = 0, sidstHvisk = 0, sidstLydStemning = 0, sidstKeder = 0;
+let gulv = .003, gulvData = [], gulvN = 0, snitStemme = 0, stemmeN = 0, taltSidenSendt = 0, stilleTid = 0, historik = [], hviskSiden = 0, sidstHvisk = 0, sidstLydStemning = 0, sidstKeder = 0;
 function rammeLyd(buf) {
   const dur = buf.length / rate, nu = Date.now();
   let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
@@ -395,7 +395,7 @@ function rammeLyd(buf) {
   historik.push({ t: nu, v: over, s: stemme, r: rms }); while (historik.length && nu - historik[0].t > 20000) historik.shift();
   if (snak) { sidstTale = nu; taltSidenSendt += dur; }
   if (stemme) {
-    sidstStemme = nu; stilleTid = 0;
+    sidstStemme = nu; stilleTid = 0; stemmeN++;
     const k = snitStemme && rms > snitStemme * 2 ? .002 : .03; snitStemme = snitStemme ? snitStemme * (1 - k) + rms * k : rms;
     $("lyd").classList.add("on");
     if (nuStemning === "sover") visStemning("vaagner", "", nu, 0);
@@ -417,7 +417,8 @@ function grinRytme(bidder, minTop) {
 }
 let chokKandidat = 0;
 function lydStemning(over, stemme, nu, rms) {
-  if (nu - sidstLydStemning < 1500) { chokKandidat = 0; return; }
+  /* grin og råb måles mod den normale snak – derfor først, når den har hørt ca. 2,5 sek. stemmer */
+  if (nu - sidstLydStemning < 1500 || stemmeN < 60) { chokKandidat = 0; return; }
   /* grin: mindst 5 stød i grin-rytme inden for 1,8 sek. */
   if (grinRytme(historik.filter(h => nu - h.t <= 1800), 5)) { sidstLydStemning = nu; chokKandidat = 0; lydGiv("griner", 4, tilf(["klap", "hop"])); return; }
   /* højt udbrud: mindst 5 lydbidder (ca. 0,2 sek.) inden for 0,7 sek., der er 2,5 gange højere end den normale snak.
@@ -481,7 +482,7 @@ document.addEventListener("visibilitychange", () => {
   requestAnimationFrame(pulsLoop);
 });
 /* test: ?test=<lydfil> afspiller en lydfil gennem samme vej som mikrofonen. ?test=… eller ?hoert=1 viser, hvad AI'en hørte (kun til test) */
-if (/[?&](test|hoert)=/.test(location.search)) { window.__testLog = []; const gl = lyt; lyt = (k, t) => { window.__testLog.push(t); $("hint").textContent = "Hørt: " + window.__testLog.slice(-3).join(" | "); gl(k, t); }; }
+if (/[?&](test|hoert)=/.test(location.search)) { window.__testLog = []; const gl = lyt, diag = "(" + (window.crossOriginIsolated ? "flere kerner tilladt" : "én kerne") + ", " + (navigator.hardwareConcurrency || "?") + " cpu) "; lyt = (k, t) => { window.__testLog.push(t); $("hint").textContent = "Hørt " + diag + ": " + window.__testLog.slice(-3).join(" | "); gl(k, t); }; }
 (async () => {
   const url = new URLSearchParams(location.search).get("test"); if (!url) return;
   let lyd; try { status("Test: henter lydfil…"); const ab = await (await fetch(url)).arrayBuffer(); lyd = await new AudioContext().decodeAudioData(ab); }
