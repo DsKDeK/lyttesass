@@ -153,7 +153,7 @@ function flyv(kombi, stor) {
 }
 const koe = []; let koeUr = null;
 function koer() { if (!koe.length) { koeUr = null; return; } const [x, stor] = koe.shift(); flyv(x, stor); koeUr = setTimeout(koer, koe.length > 6 ? 110 : 170); }
-function vis(k) { k.forEach((x, i) => koe.push([x, i === 0])); while (koe.length > 14) koe.shift(); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
+function vis(k) { sidstVist = Date.now(); k.forEach((x, i) => koe.push([x, i === 0])); while (koe.length > 14) koe.shift(); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
 
 /* --- vælg kombier uden AI: ord i sætningen matches mod noterne, plus nøgleord på flere sprog --- */
 const ORD = t => (String(t).toLowerCase().match(/[\p{L}]{3,}/gu) || []);
@@ -200,10 +200,20 @@ function traek(kombier) {
 }
 function fund(tekst) { const t = " " + String(tekst).toLowerCase().replace(/[.,!?;:"()]/g, " ") + " "; return MATCH.filter(m => m.rx.test(t)); }
 const fyret = new Map();
+/* --- tænketid: mens telefonen genkender tale, fyrer den kombier fra det, der blev sagt de sidste 10 sekunder --- */
+const minde = []; let taler = false, sidstVist = 0;
+setInterval(() => {
+  const nu = Date.now(); while (minde.length && nu - minde[0].tid > 10000) minde.shift();
+  if (typeof skalLytte === "undefined" || !skalLytte || !minde.length || koe.length) return;
+  const venter = taler || nu - sidstLyd < 3500;
+  if (!venter || nu - sidstVist < 520) return;
+  const nyeste = minde.slice(-6), x = nyeste[Math.floor(Math.pow(Math.random(), .6) * nyeste.length)];
+  vis([traek(x.m.kombier)]);
+}, 260);
 function lyt(noegle, tekst, slut) {
   if (!fyret.has(noegle)) fyret.set(noegle, new Set());
   const set = fyret.get(noegle), nye = [];
-  fund(tekst).forEach(m => { if (!set.has(m.navn)) { set.add(m.navn); nye.push(traek(m.kombier), traek(m.kombier)); } });
+  fund(tekst).forEach(m => { minde.push({ tid: Date.now(), m }); if (!set.has(m.navn)) { set.add(m.navn); nye.push(traek(m.kombier), traek(m.kombier)); } });
   const ord = (String(tekst).match(/[\p{L}\d]+/gu) || []).length, sidstOrd = set.ord || 0;
   if (ord - sidstOrd >= 3) { set.ord = ord; if (!nye.length) nye.push(traek(ALLE)); }
   if (slut && !nye.length && !set.size && tekst.trim()) nye.push(traek(ALLE), traek(ALLE));
@@ -215,7 +225,7 @@ function lyt(noegle, tekst, slut) {
 const TAVS = JSON.parse(document.getElementById("tavs").textContent);
 let sidstLyd = Date.now(), sidstTavs = 0;
 setInterval(() => {
-  if (!skalLytte) return;
+  if (!skalLytte || taler) return;
   const stille = (Date.now() - sidstLyd) / 1000, siden = (Date.now() - sidstTavs) / 1000;
   if (stille < 4) return;
   const trin = stille < 12 ? "lidt" : stille < 25 ? "keder" : "dod";
@@ -233,6 +243,8 @@ $("sprog").addEventListener("change", () => { try { localStorage.setItem("lyttes
 function lav() {
   rec = new SR(); rec.lang = $("sprog").value; rec.continuous = true; rec.interimResults = true;
   rec.onstart = () => { rk++; saet(true); status("Lytter… sig noget sassy", "ok"); };
+  rec.onspeechstart = rec.onsoundstart = () => { taler = true; sidstLyd = Date.now(); $("lyd").classList.add("on"); };
+  rec.onspeechend = rec.onsoundend = () => { taler = false; sidstLyd = Date.now(); };
   rec.onresult = ev => { sidstLyd = Date.now();
     $("lyd").classList.add("on");
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -246,7 +258,7 @@ function lav() {
     if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { skalLytte = false; saet(false); status("Mikrofonen er ikke tilladt", "fejl"); $("hint").textContent = "Tryk på hængelåsen ved adressen i Chrome → Tilladelser → Mikrofon → Tillad. Genindlæs bagefter."; }
     else if (ev.error === "network") status("Talegenkendelsen kræver internet", "fejl");
   };
-  rec.onend = () => { if (skalLytte) { setTimeout(() => { try { rec.lang = $("sprog").value; rec.start(); } catch (e) {} }, 250); } else { saet(false); status("Stoppet. Tryk for at lytte igen"); } };
+  rec.onend = () => { taler = false; if (skalLytte) { setTimeout(() => { try { rec.lang = $("sprog").value; rec.start(); } catch (e) {} }, 60); } else { saet(false); status("Stoppet. Tryk for at lytte igen"); } };
 }
 if (!SR) { status("Åbn siden i Chrome", "fejl"); $("hint").textContent = "Talegenkendelse virker i Chrome på Android. Åbn linket i Chrome i stedet for Samsung Internet eller Claude."; $("mic").disabled = true; }
 $("mic").addEventListener("click", () => {
