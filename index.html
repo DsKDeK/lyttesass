@@ -26,8 +26,6 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 .scene{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .flyv{position:absolute;bottom:-120px;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;white-space:nowrap;line-height:1;filter:drop-shadow(0 6px 18px rgba(255,95,168,.35));animation:op var(--t,5s) cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes op{0%{transform:translate(0,0) scale(.4) rotate(var(--r0,-8deg));opacity:0}12%{opacity:1;transform:translate(calc(var(--dx)*.2),-18vh) scale(1.1) rotate(0)}70%{opacity:1}100%{transform:translate(var(--dx),-118vh) scale(.9) rotate(var(--r1,10deg));opacity:0}}
-.boom{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;font-size:clamp(90px,16vw,220px);white-space:nowrap;animation:boom 1.5s ease-out forwards}
-@keyframes boom{0%{transform:translate(-50%,-50%) scale(.2) rotate(-12deg);opacity:0}18%{transform:translate(-50%,-50%) scale(1.15) rotate(4deg);opacity:1}30%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1}100%{transform:translate(-50%,-62%) scale(1.05);opacity:0}}
 .panel{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;z-index:10;width:min(520px,calc(100% - 32px));text-align:center}
 .mic{width:150px;height:150px;border-radius:50%;border:0;font-size:56px;color:#fff;background:linear-gradient(135deg,var(--pink),var(--lilla));box-shadow:0 12px 40px rgba(255,95,168,.45);display:flex;align-items:center;justify-content:center;position:relative}
 .mic.lytter::before,.mic.lytter::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:3px solid var(--pink);animation:puls 1.8s ease-out infinite}
@@ -86,7 +84,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
     <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
   </select></div>
   <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 10</b></p>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 11</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -125,11 +123,9 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const roligt = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let antal = 0;
 function flyv(kombi, stor) {
   const sc = $("scene");
-  if (stor || roligt) { const b = document.createElement("div"); b.className = "boom"; b.textContent = kombi; sc.append(b); setTimeout(() => b.remove(), 1600); if (roligt) return; }
   const mange = sc.childElementCount > 70; const n = mange ? 1 : (stor ? 6 : 3);
   for (let i = 0; i < n; i++) {
     const e = document.createElement("div"); e.className = "flyv"; e.textContent = kombi;
