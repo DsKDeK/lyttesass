@@ -96,8 +96,8 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
     <textarea id="tale" rows="2" placeholder="Tryk her, og tryk derefter på 🎤 på dit tastatur" aria-label="Tal her"></textarea>
     <p class="hint">Tryk i feltet og så på mikrofonen 🎤 på tastaturet. Tal løs. Emojierne kommer, mens du taler.</p>
   </div>
-  <div class="knaprad"><button class="laas-knap" id="musik-knap" type="button" aria-pressed="false">🎵 Musik: auto</button><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 8</b></p>
+  <div class="knaprad"><button class="laas-knap" id="musik-knap" type="button" aria-pressed="false">🎵 Musik: fra</button><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 9</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -209,11 +209,10 @@ const MUSIK = JSON.parse(document.getElementById("musik").textContent);
 let musikTvang = false, musikAuto = 0;
 const SANG = /\b(la la|na na|da da|oh oh|åh åh|yeah yeah|baby baby|ooh|uuh|woah|wo oh|hey hey|lalala|nanana|dadada)\b/i;
 function erMusik() { return musikTvang || Date.now() < musikAuto; }
-$("musik-knap").onclick = () => { musikTvang = !musikTvang; $("musik-knap").setAttribute("aria-pressed", musikTvang); $("musik-knap").textContent = musikTvang ? "🎵 Musik: TIL" : "🎵 Musik: auto"; };
+$("musik-knap").onclick = () => { musikTvang = !musikTvang; $("musik-knap").setAttribute("aria-pressed", musikTvang); $("musik-knap").textContent = musikTvang ? "🎵 Musik: TIL" : "🎵 Musik: fra"; };
 setInterval(() => {
   if (typeof skalLytte === "undefined" || !skalLytte) return;
   const nu = Date.now();
-  if (taler && lydSiden && nu - lydSiden > 2500 && nu - sidstOrd > 2500) musikAuto = nu + 4000;
   if (erMusik() && nu - sidstVist > 480 && koe.length < 3) vis([traek(MUSIK)]);
 }, 240);
 setInterval(() => {
@@ -249,7 +248,7 @@ function lav() {
   rec.onspeechstart = rec.onsoundstart = () => { if (!taler) lydSiden = Date.now(); taler = true; sidstLyd = Date.now(); $("lyd").classList.add("on"); };
   rec.onspeechend = rec.onsoundend = () => { taler = false; lydSiden = 0; sidstLyd = Date.now(); };
   rec.onresult = ev => { sidstLyd = Date.now();
-    { const t = ev.results[ev.results.length - 1][0].transcript || ""; if (SANG.test(t) || /(\b\w+\b)(?:\s+\1\b){2,}/i.test(t)) musikAuto = Date.now() + 6000; else if (t.trim().split(/\s+/).length >= 3) { sidstOrd = Date.now(); musikAuto = 0; } }
+    { const t = ev.results[ev.results.length - 1][0].transcript || ""; if (/\b(la la la|na na na|da da da|lalala|nanana|dadada)\b/i.test(t)) musikAuto = Date.now() + 6000; else if (t.trim().split(/\s+/).length >= 3) { sidstOrd = Date.now(); musikAuto = 0; } }
     $("lyd").classList.add("on");
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const r = ev.results[i];
