@@ -2,70 +2,61 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<script>
-/* Gør siden «cross-origin isolated» via coi.js, så AI'en må bruge flere processorkerner. Genindlæser én gang første gang. */
-if (!window.crossOriginIsolated && window.isSecureContext && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register("coi.js").then(() => navigator.serviceWorker.ready).then(() => {
-    if (!window.crossOriginIsolated && !sessionStorage.getItem("coi")) { sessionStorage.setItem("coi", "1"); location.reload(); }
-  }).catch(() => {});
-}
-</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lytte-Sass</title>
 <meta name="theme-color" content="#120a1c">
-<meta name="claude:search" content="Et sjovt live emoji-show, der lytter med mikrofonen og viser én stor emoji, der følger stemningen i det, der bliver sagt. Ingen ord vises, kun emojien. Lytter direkte på mikrofonen uden bip og forstår tale med Whisper-AI på telefonen. Rund skærm og en tæller over stemningsskift.">
+<meta name="claude:search" content="Et sjovt live emoji-show: én stor sassy emoji på en rund skærm, der følger stemningen i det, der bliver sagt omkring den. Lytter på telefonen med to små AI'er: dansk tale-til-tekst (Ekko) og lydgenkendelse af grin, råb, hvisken og klap (YAMNet). Ingen ord vises, kun emojien.">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <style>
-/* Layout: mørk baggrund, topbjælke, rund skærm med stemnings-emojien, kontrolpanel nederst i midten */
 :root{--bg:#120a1c;--bg2:#2a0f2e;--ink:#fff3fb;--muted:#c9a9c6;--pink:#ff5fa8;--lilla:#9b5de5;--note:#ffd23f;--note-ink:#3b2f00;--ok:#4cd98a;--fejl:#ff6b61;color-scheme:dark}
+@property --lys{syntax:"<number>";inherits:true;initial-value:0}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:radial-gradient(ellipse at 50% 120%,var(--bg2),var(--bg) 70%);color:var(--ink);font-family:"Figtree","Segoe UI",system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--note);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<style>
+/* topbjælke */
 .top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:14px 18px;z-index:10}
 .logo{font-weight:800;font-size:24px;letter-spacing:-.01em;flex:1}
 .logo span{background:linear-gradient(90deg,var(--pink),var(--lilla));-webkit-background-clip:text;background-clip:text;color:transparent}
 .tael{font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
 .noter-btn{background:var(--note);color:var(--note-ink);border:0;border-radius:999px;padding:9px 18px;font-weight:800}
-.rund{position:fixed;left:50%;top:66px;transform:translateX(-50%);width:var(--d);height:var(--d);--d:min(84vw,calc(100vh - 510px),440px);border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#2a1238,#0b0612 75%);box-shadow:0 0 0 6px #2a1a35,0 0 0 7px #4a2a5c,0 0 50px rgba(255,95,168,.28);pointer-events:none}
-body.laast{background:#000}
-.figur{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;animation:svaev 3.2s ease-in-out infinite}
-.puls{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:translateY(calc(var(--n,0) * -4%)) scale(calc(1 + var(--n,0) * .1))}
+/* den runde skærm: står helt stille – ringen lyser kun svagt op, når der bliver talt */
+.rund{position:fixed;left:50%;top:66px;transform:translateX(-50%);width:var(--d);height:var(--d);--d:min(84vw,calc(100vh - 470px),440px);border-radius:50%;overflow:hidden;pointer-events:none;
+  background:radial-gradient(circle at 50% 40%,#2a1238,#0b0612 75%);transition:--lys .25s linear;
+  box-shadow:0 0 0 6px #2a1a35,0 0 0 7px rgb(255 95 168/calc(.3 + .6*var(--lys))),0 0 calc(40px + 40px*var(--lys)) rgb(255 95 168/calc(.22 + .35*var(--lys)))}
+.rund.forstod::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 5px var(--pink);animation:forstod .9s ease-out forwards}
+@keyframes forstod{from{opacity:1}to{opacity:0}}
 .ansigt,.hat,.haand,.zzz{font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;line-height:1;position:absolute}
-.ansigt{font-size:calc(var(--d) * .56);filter:drop-shadow(0 8px 24px rgba(255,95,168,.35))}
-.hat{font-size:calc(var(--d) * .26);top:6%}
-.haand{font-size:calc(var(--d) * .24);right:10%;bottom:12%}
-.zzz{font-size:calc(var(--d) * .12);bottom:55%;animation:zzz 2.5s ease-out forwards}
-@keyframes svaev{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3%) rotate(1.5deg)}}
-@keyframes zzz{from{transform:translate(0,0) scale(.6);opacity:0}20%{opacity:1}to{transform:translate(40%,-160%) scale(1.2);opacity:0}}
+.ansigt{inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--d)*.56);filter:drop-shadow(0 8px 24px rgba(255,95,168,.35));opacity:0;transform:scale(.97);transition:opacity .3s ease,transform .3s ease}
+.ansigt.vist{opacity:1;transform:scale(1)}
+.hat{font-size:calc(var(--d)*.24);top:5%;left:50%;translate:-50% 0;opacity:0;transition:opacity .4s ease}
+.hat.vist{opacity:1}
+.haand{font-size:calc(var(--d)*.22);right:11%;bottom:13%;transform-origin:70% 90%}
+.zzz{font-size:calc(var(--d)*.11);bottom:55%;opacity:0;animation:zzz 3.2s ease-out forwards}
+@keyframes zzz{20%{opacity:.9}to{transform:translate(35%,-150%);opacity:0}}
+body.laast{background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
 body.laast .rund{top:50%;transform:translate(-50%,-50%);--d:min(96vw,96vh)}
+body.laast .top,body.laast .panel{display:none}
+/* kontrolpanel */
 .panel{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;z-index:10;width:min(520px,calc(100% - 32px));text-align:center}
+.status{font-weight:700;font-size:18px;min-height:27px}
+.status.ok{color:var(--ok)}.status.fejl{color:var(--fejl)}
 .mic{width:150px;height:150px;border-radius:50%;border:0;font-size:56px;color:#fff;background:linear-gradient(135deg,var(--pink),var(--lilla));box-shadow:0 12px 40px rgba(255,95,168,.45);display:flex;align-items:center;justify-content:center;position:relative}
 .mic.lytter::before,.mic.lytter::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:3px solid var(--pink);animation:puls 1.8s ease-out infinite}
 .mic.lytter::after{animation-delay:.9s}
 @keyframes puls{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.5);opacity:0}}
-.status{font-weight:700;font-size:18px;min-height:27px}
-.status.ok{color:var(--ok)}.status.fejl{color:var(--fejl)}
-.hint{color:var(--muted);font-size:14px;margin:0}
 .lyd{display:flex;gap:4px;height:22px;align-items:flex-end}
-.lyd i{width:6px;border-radius:3px;background:var(--pink);height:4px;transition:height .15s}
+.lyd i{width:6px;border-radius:3px;background:var(--pink);height:4px}
 .lyd.on i{animation:bar .7s ease-in-out infinite alternate}
 .lyd.on i:nth-child(2){animation-delay:.1s}.lyd.on i:nth-child(3){animation-delay:.2s}.lyd.on i:nth-child(4){animation-delay:.3s}.lyd.on i:nth-child(5){animation-delay:.4s}
 @keyframes bar{from{height:4px}to{height:22px}}
-@media (max-width:640px){.top{flex-wrap:nowrap;gap:8px;padding:12px}.logo{font-size:19px;white-space:nowrap}.tael{font-size:13px;white-space:nowrap}.noter-btn{padding:7px 12px}}
-.sprog{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--muted)}
-.sprog select{font:inherit;color:var(--ink);background:#170c1f;border:1px solid #3d2648;border-radius:999px;padding:6px 12px}
-.knaprad{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .laas-knap{border:1px solid #3d2648;background:rgba(23,12,31,.8);border-radius:999px;padding:9px 18px;font-weight:800}
+.hint{color:var(--muted);font-size:14px;margin:0}
+@media (max-width:640px){.top{gap:8px;padding:12px}.logo{font-size:19px;white-space:nowrap}.tael{font-size:13px;white-space:nowrap}.noter-btn{padding:7px 12px}}
+/* lås */
 .hjoerne{position:fixed;right:12px;bottom:12px;z-index:60;width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);font-size:24px;opacity:.6;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
 .hjoerne.holder{opacity:1;box-shadow:0 0 0 4px var(--pink)}
-body.laast .top,body.laast .panel{display:none}
 body.laast .hjoerne{display:block}
-body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 .stor{border:0;border-radius:16px;padding:14px;font-weight:800;font-size:17px;background:linear-gradient(135deg,var(--pink),var(--lilla));color:#fff}
 .lille{font-size:13px!important}
 .prikker{display:flex;gap:14px;justify-content:center;padding:6px 0}
@@ -74,6 +65,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 .tastatur{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tastatur button{border:1px solid #3d2648;background:#170c1f;border-radius:14px;padding:14px 0;font-size:22px;font-weight:700}
 .fejltekst{color:var(--fejl)!important;font-weight:700;text-align:center}
+/* dialoger */
 .slor{position:fixed;inset:0;z-index:70;background:rgba(5,2,10,.7);display:flex;align-items:center;justify-content:center;padding:16px}
 .slor[hidden]{display:none}
 .pop{background:#22142c;border:1px solid #3d2648;border-radius:22px;width:min(520px,100%);max-height:88vh;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
@@ -85,29 +77,31 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 .note-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .note-liste li{background:#170c1f;border-radius:12px;padding:10px 12px;font-size:14.5px}
 .note-liste small{display:block;color:var(--muted);font-size:12px}.note-liste .tx{white-space:pre-wrap;overflow-wrap:anywhere}
-.note-liste .sl{display:flex;justify-content:flex-end;gap:8px}.note-liste .sl button{border:0;background:none;color:var(--fejl);font-weight:700;font-size:13px}.note-liste .sl .nej{color:var(--muted)}
+.note-liste .sl{display:flex;justify-content:flex-end}.note-liste .sl button{border:0;background:none;color:var(--fejl);font-weight:700;font-size:13px}
 </style>
+</head>
+<body>
 <header class="top">
   <div class="logo"><span>Lytte-Sass</span> 💅</div>
   <span class="tael" id="tael">0 skift</span>
   <button class="noter-btn" id="noter-aaben" type="button">Notér</button>
 </header>
-<div class="rund" id="rund" aria-hidden="true"><div class="figur" id="figur"><div class="puls" id="puls"><span class="hat" id="hat"></span><span class="ansigt" id="ansigt">😏</span><span class="haand" id="haand"></span></div></div></div>
+<div class="rund" id="rund" aria-hidden="true">
+  <span class="ansigt vist" id="ansigt0">😏</span><span class="ansigt" id="ansigt1"></span>
+  <span class="hat" id="hat"></span><span class="haand" id="haand"></span>
+</div>
 <div class="panel">
   <div class="status" id="status" role="status">Tryk for at starte</div>
   <button class="mic" id="mic" type="button" aria-label="Start lytning">🎤</button>
   <div class="lyd" id="lyd" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="sprog"><label for="sprog">Sprog</label><select id="sprog">
-    <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
-  </select></div>
-  <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. Første gang hentes AI-ørerne (ca. 100 MB – brug wifi). «Fuldskærm og lås» viser kun emojien. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 24</b></p>
+  <button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button>
+  <p class="hint" id="hint">Tryk på knappen og snak dansk. Første gang hentes AI-ørerne (ca. 170 MB – brug wifi), derefter ligger de på telefonen. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 25</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
   <div class="pop" role="dialog" aria-modal="true" aria-labelledby="kode-titel">
     <h3 id="kode-titel">Lås op</h3>
-    <p id="kode-tekst">Brug fingeraftryk eller ansigt, eller tast din kode.</p>
+    <p>Brug fingeraftryk eller ansigt, eller tast din kode.</p>
     <button type="button" class="stor" id="bio">👆 Fingeraftryk eller ansigt</button>
     <div class="prikker" id="prikker" aria-live="polite"><i></i><i></i><i></i><i></i></div>
     <div class="tastatur" id="tastatur"></div>
@@ -137,378 +131,495 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
   </div>
 </div>
 <script id="stemning" type="application/json">[["sassy", "krone", 3, ["slay", "slayed", "slayer", "slajer", "slej", "slejer", "slæj", "sleje", "slaying", "you slayed", "hun slayede", "du slayede", "slayede", "det slayede", "ate", "she ate", "hun ate", "du ate", "ate that", "left no crumbs", "no crumbs", "ingen krummer", "ingen crumbs", "served", "serving", "hun serverede", "serve", "it's giving", "its giving", "den giver"]], ["sassy", "harflip", 3, ["queen", "kween", "kvin", "yes queen", "yas queen", "yaas", "yas", "jaas", "go queen", "dronning", "dronningen", "dronninger", "prinsesse", "princess", "kongelig", "royal", "diva", "divaen", "diva-agtig", "icon", "ikon", "ikonisk", "iconic", "legend", "legende", "legendarisk", "legendary", "mother", "mor er mor", "mothering", "she's mother", "hun er mother", "mama", "mommy"]], ["sassy", "negle", 3, ["clock", "clock it", "clocked", "klokket", "klokkede", "clockede", "clockit", "caught", "busted", "afsløret", "afslørede", "fanget", "du så det", "jeg så det", "hun så det", "noticed", "opdagede", "opdaget", "spotted", "spottet"]], ["sassy", "negle", 3, ["periodt", "period", "periode", "punktum", "og det er det", "that's it", "end of story", "slut prut", "færdig snak", "basta", "no debate", "ingen diskussion", "facts", "fakta", "that's facts", "det er fakta", "on god", "wallah", "vallah", "walla", "walahi", "wallahi", "sværger", "jeg sværger", "i swear", "swear", "jeg lover"]], ["cool", "", 3, ["mic drop", "mikrofon", "droppede", "droppe", "bum", "boom", "bam", "og så gik hun", "og så gik jeg", "slutreplik", "sidste ord", "last word", "exit", "jeg er ude", "i'm out", "im out", "out of here", "peace out"]], ["sassy", "harflip", 3, ["selvfed", "selvtilfreds", "selvglad", "jeg er fed", "jeg er sej", "sej", "sejt", "sejeste", "stolt", "proud", "proudly", "baddie", "baddies", "bad bitch", "that girl", "den pige", "main character", "hovedperson", "hovedrolle", "i'm him", "i'm her", "im her", "it girl", "aura", "auraen", "aura points", "aura farming", "aurafarming", "rizz", "rizzler", "rizzede", "charme", "charmerende", "glow up", "glowup", "glo up", "glowet op", "glowede op", "level up", "upgrade", "opgradering"]], ["sassy", "krone", 2, ["main character", "main character energy", "hovedperson", "hovedpersonen", "plottet", "plot twist", "canon event", "canon", "side quest", "sidequest", "side kvest", "era", "æra", "in my era", "i min æra", "my era", "villain era", "skurk", "skurke", "skurkeæra", "soft era", "healing era", "single era"]], ["forelsket", "blink", 2, ["pookie", "pukki", "puki", "bestie", "besties", "bestien", "bff", "bedste veninde", "veninde", "veninder", "venindetur", "girlie", "girlies", "girly", "pigerne", "pigebørn", "babe", "babes", "bebe", "baby", "bae", "beibi", "skat", "skattebasse", "sødeste", "cutie", "nuttet", "nuttede", "nuser", "sweetie", "honey", "hunny", "darling", "darla", "søs", "sis", "sister", "søster", "søstre", "twin", "twinnie", "twinning", "bro", "bror", "brormand", "brosky", "habibi", "habibti", "wallah bror", "kanin"]], ["cool", "krone", 2, ["girlboss", "girl boss", "boss", "bossy", "chef", "chefen", "cheffen", "bestemmer", "jeg bestemmer", "ceo", "direktør", "hustler", "hustle", "grind", "grinding", "locked in", "lock in", "låst inde", "fokuseret", "fokus", "focus", "tryhard", "try hard", "lige på og hårdt", "go mode", "beast mode", "udyr", "maskine", "machine"]], ["sassy", "negle", 3, ["sass", "sassy", "sasset", "sassede", "sasse", "frække", "fræk", "frækt", "attitude", "tude", "holdning", "shade", "shady", "skygge", "throwing shade", "kaster shade", "petty", "smålig", "smålige", "tsk", "nå nå", "nånå", "okay så", "ok så", "hmm", "hmmm", "mhm", "mmm", "mm hm", "uh huh", "åh ja", "jamen", "jamen dog", "oh honey", "oh sweetie", "oh babe"]], ["forelsket", "klap", 3, ["perfekt", "perfect", "perf", "chef's kiss", "chefs kiss", "chef kiss", "kokkekys", "mwah", "muah", "smask", "smæk", "lækkert", "delicious", "lækker", "mums", "yummy", "yum", "nam", "nam nam", "magisk", "magic", "fejlfri", "flawless", "immaculate", "immaculat", "uplet", "spot on", "10 ud af 10", "ti ud af ti", "10/10", "elleve ud af ti", "chefkys"]], ["stolt", "klap", 3, ["godt gået", "godt klaret", "flot", "flotte", "flot klaret", "supergodt", "fantastisk", "fantastic", "amazing", "awesome", "great", "good job", "well done", "najs", "najsss", "mega", "megagodt", "vildt", "vildt godt", "sindssygt", "sygt", "sygt godt", "sickt", "dødlækkert", "dødsejt", "helt vildt", "crazy", "insane", "wow", "woooow", "uha", "uuh", "ohh", "åh", "wauw", "wauv", "imponeret", "impressed", "impressive", "stærkt", "strong", "stærk", "respekt", "respect", "props", "kudos", "bravo", "hurra", "tillykke", "congrats", "congratulations", "topkarakter", "tolv", "12-tal", "tolvtal"]], ["glad", "", 1, ["tusind tak", "mange tak", "tak skal du have", "takker", "tak for", "thanks", "thank you", "thx", "ty", "tysm", "ty so much", "appreciate", "værdsætter", "glad for", "sød af dig", "så sødt", "det var sødt", "du er sød", "you're the best", "du er den bedste", "bedste", "best", "mvh", "hjælp", "hjælpen", "hjalp"]], ["stolt", "klap", 3, ["stolt", "proud", "proud of you", "stolt af dig", "stolt af jer", "så stolt", "du klarede det", "du gjorde det", "i did it", "jeg gjorde det", "we did it", "vi gjorde det", "bestået", "bestod", "passed", "klarede", "klarer", "klaret", "lykkedes", "lykkes", "success", "succes", "win", "winning", "vandt", "vinder", "winner", "big w", "massive w", "kæmpe w"]], ["glad", "klap", 1, ["jaaa", "jep", "yess", "yesss", "yea", "yep", "yup", "okey", "oki", "okidoki", "deal", "aftale", "aftalt", "det er en aftale", "bet", "bettt", "say less", "sig ikke mere", "sådan", "sådan der", "sådan skal det være", "præcis", "exactly", "precis", "netop", "så sandt", "so real", "frfr", "no cap", "uden cap", "enig", "agree", "agreed", "literally me", "det er mig", "valid", "gyldig", "10 4", "roger"]], ["glad", "", 2, ["samme tanke", "tænkte det samme", "samme hjerne", "same brain", "hive mind", "great minds", "store hjerner", "jinx", "telepati", "læser mine tanker", "read my mind", "du læste mine tanker", "sjælevenner", "soulmate", "twin flame"]], ["fest", "klap", 3, ["lets go", "let's go", "lesgo", "letsgo", "lets goo", "letsgooo", "kom så", "kom nu", "kom igen", "kom op", "op med humøret", "hype", "hyped", "hypet", "hyper", "pumpet", "pumped", "power", "powermode", "vi kører", "vi gør det", "we ball", "ball", "full send", "fuld gas", "gas gas", "giv den gas", "all in", "alt ind", "go go", "gogo", "jalla", "yalla", "yallah", "ylla", "hop hop", "afsted", "gas"]], ["sur", "oejenrul", 3, ["nej", "nejj", "nej nej", "neej", "neeej", "nope", "nah", "naah", "no", "nej tak", "no thanks", "aldrig", "never", "ikke tale om", "ikke en chance", "no way", "absolut ikke", "absolutely not", "hell no", "over my dead body", "glem det", "forget it", "nix", "niks", "nixen", "nada", "nul komma nul"]], ["sur", "", 2, ["stop", "stopper", "stoppe", "stop det", "hold op", "hold nu op", "hold da op", "hold stop", "stands", "vent lige", "hold up", "pause", "pausen", "break", "chill", "chil", "slap af", "slapper af", "ro på", "rolig", "rolige", "calm down", "tag den med ro", "easy", "easy tiger", "whoa", "woah", "hov", "hovsa", "halt", "enough", "nok nu", "det er nok"]], ["cool", "", 2, ["fri", "fridag", "fri i dag", "fritid", "weekendfri", "ferie", "day off", "offline", "logget af", "logger af", "log off", "telefonfri", "ude af drift", "out of office", "ooo", "forstyr ikke", "do not disturb", "dnd", "badekar", "boblebad", "spa", "spadag", "selfcare", "self care", "self-care", "hygge", "hyggetid", "chiller", "chilling", "chillax", "netflix", "serie", "serier", "sofa", "sofaen", "couch", "tæppe", "tæppet"]], ["sassy", "negle", 3, ["ligeglad", "ligeglade", "whatever", "watever", "wateva", "idc", "i don't care", "jeg er ligeglad", "fløjter", "fløjte", "pyt", "pyt med det", "pytknap", "lige meget", "shrug", "skuldre", "trækker på skuldrene", "meh", "mæh", "bleh", "det rager mig", "rager", "giver ikke en", "zero fucks", "no fucks", "so what", "og hvad så", "okay og", "ok og"]], ["sassy", "oejenrul", 3, ["giver op", "giv op", "opgiver", "opgivet", "i give up", "gave up", "jeg giver op", "game over", "det er slut", "done", "i'm done", "im done", "jeg er færdig", "jeg er done", "færdig med", "over it", "træt af det", "orker ikke", "gider ikke", "gider", "nope out", "bye", "det er ude", "it's over", "its over", "kaput", "kaputt", "rip", "r.i.p", "hvil i fred"]], ["traet", "", 1, ["doven", "dovne", "lazy", "lazy girl", "dovendyr", "sloth", "langsom", "langsomt", "slow", "slowly", "sneglefart", "i morgen", "tomorrow", "senere", "later", "bagefter", "på et tidspunkt", "eventually", "om lidt", "snart", "soon", "maybe later", "måske senere", "procrastinate", "udskyder", "udsætter", "overspringshandling"]], ["sassy", "oejenrul", 3, ["sarkastisk", "sarkasme", "sarcastic", "sarcasm", "wow tak", "wow thanks", "nå tak", "tak for ingenting", "thanks for nothing", "great", "fantastisk", "lovely", "dejligt", "hvor dejligt", "herligt", "hvor herligt", "super duper", "perfekt så", "okay perfekt", "yay", "jubii", "jubi", "hurra", "skål", "cheers", "sure jan", "ja ja", "jaja", "ja ja ja", "yeah right", "ja sikkert", "sikkert", "helt sikkert", "selvfølgelig", "of course", "obviously", "naturligvis", "klart jo", "nemlig"]], ["tvivl", "oejenrul", 3, ["cap", "capper", "capping", "kasket", "løgn", "lyver", "lyv", "lie", "lying", "liar", "løgner", "tror ikke på", "i don't believe", "tvivler", "suspicious", "mistænkelig", "mistænkeligt", "fishy", "lugter", "smells", "fakede", "falsk", "bullshit", "vrøvl", "sludder", "sniksnak", "nonsens", "nonsense", "sus", "fake", "pjat", "bs"]], ["klovn", "", 3, ["dummet", "dummede", "dummer", "stupid", "idioter", "tosset", "fjols", "klovn", "clown", "klovne", "cirkus", "circus", "fejlede", "mistake", "failed", "epic fail", "fiasko", "kludder", "rodet", "messy", "møg", "lort", "hovsa", "whoopsie", "smart der", "genialt", "genius", "big brain", "small brain", "lille hjerne", "npc", "bot", "bots", "room temperature", "dum", "dumt", "dumme", "idiot", "fejl", "fail", "oops", "ups"]], ["sur", "", 2, ["misundelig", "misundelse", "jealous", "jaloux", "jalousi", "envy", "lucky", "heldig", "heldige", "ikke fair", "not fair", "unfair", "uretfærdigt", "hvorfor ikke mig", "why not me", "også have", "vil også", "want", "jeg vil have", "gimme", "giv mig"]], ["sassy", "oejenrul", 3, ["mid", "middel", "middelmådig", "meh", "basic", "basisk", "kedelig", "kedeligt", "boring", "boringgg", "keder", "keder mig", "bored", "zzz", "cringe", "krinsch", "kringe", "krindsj", "krinsj", "pinlig", "pinligt", "embarrassing", "awkward", "akavet", "akavede", "ick", "icket", "the ick", "jeg fik the ick", "fik ick", "ew", "eww", "ewww", "ad", "adr", "adrr", "klam", "klamt", "gross", "yuck", "yikes", "jaiks", "oof", "uff", "øv", "ugh", "argh"]], ["nysgerrig", "te", 3, ["the tea", "spill the tea", "spil the tea", "teen", "thé", "hvad er teen", "sladder", "sladre", "sladrer", "sladrede", "gossip", "gossiping", "drama", "dramaet", "dramatisk", "drama queen", "rygte", "rygter", "rumor", "rumors", "hørte du", "har du hørt", "did you hear", "guess what", "gæt hvad", "gæt engang", "you won't believe", "du tror det ikke", "oh my", "omg", "oh my god", "åh gud", "åh my god", "gud", "herregud", "neeej", "nej hvad", "nej vel", "seriously", "really?", "virkelig?"]], ["nysgerrig", "te", 2, ["fortæl", "fortæl mere", "fortæl det hele", "tell me", "tell me more", "details", "detaljer", "detaljerne", "hvem er det", "hvem var det", "hvad så", "what's up", "whats up", "sup", "wassup", "hvad sker der", "what happened", "hvad skete der", "update", "opdatering", "status", "nysgerrig", "curious", "spørg", "spørger", "spørgsmål", "question", "nyheder", "news", "story", "storytime", "historie", "historien"]], ["nysgerrig", "te", 2, ["hemmelig", "hemmeligt", "hemmelighed", "secret", "secrets", "psst", "pst", "shh", "shhh", "tys", "tyst", "stille", "quiet", "lowkey", "low key", "lavmælt", "mellem os", "between us", "don't tell", "sig det ikke", "lov mig", "promise", "iykyk", "if you know you know", "kun os", "insider", "inside joke"]], ["chok", "", 4, ["chok", "chokeret", "chokket", "shocked", "shook", "shooketh", "rystet", "ryster", "wtf", "what the", "hvad fanden", "hvad helvede", "hva", "hvaa", "hvaaa", "whaat", "whut", "huh", "hæ", "hææ", "hvadbehager", "undskyld hvad", "excuse me", "pardon", "i'm sorry what", "jeg er målløs", "målløs", "speechless", "mundlam", "no words", "ingen ord", "i can't", "i cant", "jeg kan ikke", "kan ikke engang", "can't even", "cant even", "i'm dead", "im dead", "jeg døde", "deceased", "gagged", "gag", "gagging", "jaw drop", "kæben", "kæbe", "omg", "omfg", "oh my god", "åh nej", "oh no", "nej nej nej"]], ["tvivl", "", 1, ["tvivl", "i tvivl", "ved ikke", "det ved jeg ikke", "idk", "i don't know", "dunno", "måske", "maybe", "perhaps", "muligvis", "hmm", "hmmm", "tja", "nja", "njaa", "tjo", "tjaa", "tænker", "thinking", "lad mig tænke", "let me think", "uklart", "confused", "forvirret", "forvirrende", "confusing", "giver ingen mening", "makes no sense", "mærkeligt", "weird", "underligt", "odd", "random", "tilfældigt"]], ["sassy", "oejenrul", 2, ["ghostet", "ghosted", "ghoster", "ghosting", "ignorerer", "ignorer", "ignored", "left on read", "på læst", "læst", "seen", "svarer ikke", "intet svar", "no reply", "no answer", "hallo", "hallooo", "hello", "helloo", "hallo derude", "er der nogen", "anybody", "crickets", "tavshed", "silence", "stille", "tumbleweed", "ghost"]], ["pinlig", "", 2, ["smelter", "smelte", "melting", "melt", "dør indeni", "dying inside", "død indeni", "holder facaden", "facade", "keep it together", "holder det sammen", "fine", "i'm fine", "jeg har det fint", "det er fint", "it's fine", "this is fine", "alt er fint", "everything is fine", "totally fine", "fint fint"]], ["griner", "", 4, ["haha", "hahaha", "hahah", "hehe", "hihi", "hihihi", "lol", "lool", "lmao", "lmfao", "rofl", "xd", "griner", "grine", "griner mig ihjel", "dør af grin", "i'm dying", "jeg dør", "jeg døde", "crying", "græder af grin", "sjov", "sjovt", "sjoveste", "funny", "hilarious", "morsom", "morsomt", "komisk", "comedy", "comedian", "joke", "jokes", "vittighed", "fjolleri", "skør", "skørt", "crazy", "nutty", "tosset", "the way i", "screaming", "skriger", "skreg", "💀", "død af grin", "knækker", "knækket", "bawling"]], ["fjollet", "", 3, ["fjollet", "fjolle", "fjol", "goofy", "silly", "sjovt nok", "tossede", "kaos", "random", "tilfældig", "brainrot", "brain rot", "hjerneråd", "skibidi", "skibbidi", "sigma", "sigmaer", "ohio", "gyatt", "gyat", "fanum", "fanum tax", "mewing", "mewer", "six seven", "67", "seks syv", "6 7", "tung tung", "tralalero", "bombardiro", "crocodilo", "ballerina", "cappuccina", "labubu", "labubuer", "rizz", "npc", "aura", "sludge", "maxxing", "looksmaxxing", "mogging", "mog", "mogger", "chud", "bop"]], ["fnis", "", 4, ["fniser", "fnis", "fnise", "fnisede", "giggle", "giggles", "smirk", "smirker", "hehe", "teehee", "tihi", "tihihi", "aww", "aw", "åh", "åhh", "nuttet", "kær", "kært"]], ["trist", "", 3, ["skuffet", "skuffende", "disappointed", "disappointing", "øv", "øv bøv", "øvbøv", "ærgerligt", "ærgerlig", "ærgerlige", "ærgeligt", "surt", "trist", "triste", "ked af det", "ked af", "sorgfuld", "sorry for", "desværre", "unfortunately", "unfortunate", "bad luck", "uheld", "uheldig", "uheldigt", "nedtur", "bummer", "lame", "big l", "took an l", "tog et l", "tabte", "lose", "loser", "sur", "sad", "lost"]], ["sur", "", 3, ["frustreret", "frustrerende", "frustrated", "irriteret", "irriterende", "irritating", "annoying", "annoyed", "træls", "trælst", "træls træls", "vred", "vrede", "angry", "pissed", "pisse", "pissesur", "rasende", "furious", "crashing out", "crash out", "crasher", "crasher ud", "crashede", "tiltet", "tilt", "tilted", "flipper", "flipper ud", "freaker", "freaking out", "flipped", "eksploderer", "explode", "koger", "kogende", "argh", "aaargh", "grr", "grrr", "for fanden", "for helvede", "fuck", "fucking", "fuck det", "pokker", "pokkers", "satan", "sateme", "røv", "røvsygt", "shit", "skide", "sgu"]], ["trist", "harflip", 3, ["dramatisk", "dramatic", "overdramatisk", "overreagerer", "overreacting", "det værste", "the worst", "værste dag", "worst day", "mit liv", "my life", "hvorfor mig", "why me", "jeg kan ikke mere", "i can't anymore", "jeg dør", "i'm literally dying", "literally", "bogstaveligt", "bogstavelig talt", "døden", "katastrofe", "disaster", "disaster girl", "tragedie", "tragic", "tragisk", "verdens undergang", "apokalypse", "apocalypse"]], ["traet", "", 3, ["træt", "trætte", "tired", "tiered", "exhausted", "udmattet", "udkørt", "smadret", "færdig", "knækket", "dead tired", "dødtræt", "søvnig", "sleepy", "zzz", "sove", "sover", "sov", "sleep", "sleeping", "seng", "sengen", "bed", "nap", "lur", "lure", "morgen", "morgenen", "morning", "tidligt", "early", "mandag", "monday", "mandage", "zombier", "ingen energi", "no energy", "battery", "batteri", "lavt batteri", "low battery", "0 procent", "nul procent", "udbrændt", "burnout", "burned out", "stress", "stresset", "stressed", "overvældet", "overwhelmed", "for meget", "too much", "travlt", "busy", "travl"]], ["traet", "te", 1, ["kaffe", "kaffen", "coffee", "kopper", "cappuccino", "latte", "caffe latte", "iskaffe", "ice coffee", "iced coffee", "iced latte", "espresso", "americano", "frappe", "frappuccino", "starbucks", "joe and the juice", "joe & the juice", "matcha", "chai", "koffein", "caffeine", "energidrik", "energy drink", "monster", "red bull", "redbull", "booster", "cult"]], ["sulten", "", 1, ["sulten", "hungry", "hangry", "sulter", "frokost", "lunch", "aftensmad", "dinner", "morgenmad", "breakfast", "brunch", "snack", "snacks", "slik", "candy", "chokolade", "chocolate", "kage", "kager", "cake", "cupcake", "ice cream", "pizza", "burger", "burgere", "mcdonalds", "mcd", "mekki", "sushi", "pasta", "nudler", "noodles", "ramen", "shawarma", "kebab", "durum", "falafel", "pommes", "fries", "chips", "popcorn", "girl dinner", "pigemiddag", "spise", "spiser", "spiste", "eat", "eating", "mums", "nam", "mad", "maden", "food"]], ["tvivl", "", 1, ["husk", "husker", "husk nu", "remember", "don't forget", "glem ikke", "glemte", "glemmer", "forgot", "forget", "opgave", "opgaven", "opgaver", "lektie", "lektier", "lektien", "homework", "aflevering", "afleveringen", "aflevere", "afleverer", "deadline", "deadlines", "frist", "fristen", "i morgen", "tomorrow", "asap", "hurtigt", "quick", "quickly", "skynd dig", "hurry", "planen", "planer", "skema", "skemaet", "kalender", "calendar", "tidsplan", "to do", "todo", "to-do", "liste", "checkliste"]], ["tvivl", "", 1, ["venter", "waiting", "svar", "svaret", "answer", "reply", "respond", "skriv tilbage", "text back", "text me", "skriv til mig", "call", "call me", "ring til mig", "tlf", "telefon", "phone", "mobil", "sms", "besked", "beskeden", "message", "dm", "dms", "snap", "snapchat", "snappe", "insta", "instagram", "tiktok", "messenger", "mail", "email", "e-mail", "indbakke", "inbox"]], ["tvivl", "", 1, ["skole", "skolen", "school", "klassen", "class", "timen", "lektion", "undervisning", "lærer", "læreren", "teacher", "elev", "elever", "student", "students", "eksamen", "eksamenen", "exam", "prøve", "prøven", "karakter", "karakterer", "grade", "grades", "gennemsnit", "værksted", "værkstedet", "lak", "lakken", "lakere", "lakering", "maling", "maler", "male", "spray", "sprøjte", "sprøjtepistol", "pistol", "kabine", "kabinen", "slib", "slibe", "sliber", "slibning", "spartel", "spartle", "grunder", "primer", "klarlak", "bilerne", "car", "cars", "skærm", "forskærm", "kofanger", "bumper", "ridse", "ridser", "bule", "buler", "praktik", "lærlinge", "lærling", "svend", "svendeprøve"]], ["trist", "", 3, ["undskyld", "undskyld mig", "sorry", "soz", "sozz", "my bad", "min fejl", "my fault", "min skyld", "skyld", "beklager", "apologize", "apologies", "tilgiv", "tilgiv mig", "forgive", "forgive me", "whoops", "uh oh", "åh nej", "øh", "øhm", "ehm", "umm", "uhm"]], ["sod", "", 2, ["må jeg", "kan jeg", "can i", "may i", "vil du", "would you", "kunne du", "could you", "please", "pls", "plz", "plis", "plisss", "pretty please", "vær sød", "vær så sød", "tjeneste", "favor", "hjælp mig", "help me", "help", "hjælp", "gider du", "tager du", "kan du tage", "låne", "borrow", "må vi", "kan vi"]], ["sod", "", 2, ["uskyldig", "innocent", "ikke mig", "not me", "hvem mig", "who me", "det var ikke mig", "it wasn't me", "engleagtig", "lille mig", "little me", "jeg har intet gjort", "i did nothing", "helt uskyldig", "pure"]], ["pinlig", "", 2, ["undskyldning", "undskyldninger", "excuse", "excuses", "forklaring", "forklaringer", "men altså", "men men", "but but", "men jeg", "but i", "fordi", "because", "cuz", "cause", "train", "forsinket", "late", "for sent", "vækkeur", "sov over", "overslept", "wifi", "internet", "batteri døde", "phone died", "telefonen døde", "hunden", "the dog ate"]], ["fest", "festhat", 3, ["fest", "festen", "party", "partey", "partyy", "fester", "feste", "fejre", "fejrer", "celebrate", "celebration", "tillykke", "congrats", "fødselsdag", "birthday", "bday", "b-day", "fødsdag", "skål", "cheers", "champagne", "prosecco", "shots", "shot", "drinks", "drink", "cocktail", "cocktails", "dans", "danse", "danser", "dancing", "disco", "diskotek", "club", "klub", "byen", "i byen", "bytur", "byture", "night out", "ud i aften", "tonight", "i aften", "weekend", "weekenden", "fredag", "friday", "fredagsbar", "fredagsbaren", "lørdag", "saturday", "yay", "woo", "wooo", "woohoo", "juhu", "jubi", "hurra"]], ["fest", "klap", 3, ["bestået", "bestod", "passed", "exam passed", "eksamen bestået", "svendebrev", "svendeprøve", "diplom", "eksamensbevis", "graduation", "dimission", "student", "studenterhue", "hue", "huen", "færdiguddannet", "uddannet", "graduated", "we made it", "vi klarede det", "vi gjorde det"]], ["pinlig", "", 2, ["held og lykke", "good luck", "lykke til", "krydser fingre", "crossing fingers", "fingers crossed", "bank under bordet", "knock on wood", "håber", "håb", "hope", "hoping", "nervøs", "nervous", "nerver", "spændt", "excited", "spænding", "spændende", "venter spændt", "krampe", "sommerfugle", "butterflies"]], ["glad", "", 3, ["glad", "glade", "happy", "happi", "happiness", "lykkelig", "joy", "fryd", "yay", "yippie", "yippee", "jubii", "hurra", "dejlig", "dejligt", "skønt", "skøn", "lovely", "nice nice", "fedt", "fedest", "federe", "cool", "kult", "kuult", "awesome", "best day", "bedste dag", "elsker det", "love it", "loving it", "obsessed", "besat", "i'm obsessed", "vild med", "wild", "sindssyg glad"]], ["sassy", "blink", 2, ["farvel", "vi ses", "ses", "ses senere", "see you", "see ya", "cya", "bye", "byebye", "bye bye", "bai", "hej hej", "hejhej", "hejsa", "hejdå", "ciao", "chao", "adios", "adiós", "later", "laters", "catch you later", "peace", "peace out", "godnat", "good night", "gn", "nat nat", "nightnight", "sov godt", "sleep well", "tak for i dag", "god aften", "god weekend", "have a good", "hav det godt", "take care", "pas på dig selv"]], ["glad", "", 1, ["på vej", "on my way", "omw", "otw", "kommer nu", "coming", "kommer", "i'm coming", "jeg kommer", "lige om lidt", "5 minutter", "fem minutter", "two minutes", "to minutter", "forsinket", "late", "running late", "driving", "cykel", "cykler", "bike", "løber", "running", "skynder mig", "rushing", "travlt", "haster", "hurry", "gåtur", "walk", "hot girl walk", "walking", "letbane", "metro", "lufthavn", "airport"]], ["pinlig", "", 3, ["pinligt", "pinlig", "embarrassing", "embarrassed", "flov", "flovt", "skammer", "cringe", "awkward", "akavet", "forsvinde", "disappear", "gemme mig", "hide", "hiding", "jorden opsluge", "sink into the ground", "hul i jorden", "i want to die", "vil dø", "kill me", "dræb mig", "mortified", "skam", "shame"]], ["chok", "", 2, ["kaos", "chaos", "chaotic", "kaotisk", "brænder", "on fire", "burning", "flammer", "eksplosion", "explosion", "sprang", "katastrofe", "disaster", "rodet", "messy", "hot mess", "total kaos", "panik", "panic", "panikker", "nødsituation", "emergency", "alt går galt", "everything went wrong", "murphy", "uheld", "accident", "ulykke", "cooked", "vi er cooked", "we're cooked", "kogt", "færdige", "doomed", "dømt", "fucked", "fucked up", "brand", "fire", "alarm", "bombe"]], ["griner", "", 2, ["sort humor", "dark humor", "mørkt", "morbid", "begravelse", "funeral", "kiste", "grav", "graven", "spøgelse", "apokalypse", "apocalypse", "horror", "gyser", "creepy", "uhyggelig", "uhyggeligt", "spooky", "halloween", "heks", "witch", "vampyr", "vampire", "blod", "blood", "goth", "emo", "villain", "zombie", "død", "dark", "mørk"]], ["klog", "", 1, ["idé", "ide", "ideen", "idéer", "ideer", "idea", "ideas", "tanke", "tanker", "thought", "thoughts", "forslag", "suggestion", "hvad hvis", "what if", "jeg tænker", "i think", "i was thinking", "tænk hvis", "imagine", "forestil dig", "genialt", "genius", "brilliant", "klogt", "big brain", "hjerne", "brain", "kreativ", "kreativt", "creative", "opfindelse", "lightbulb", "pære"]], ["klog", "", 1, ["spår", "spåkone", "fremtid", "fremtiden", "future", "predict", "prediction", "forudsige", "skæbne", "destiny", "fate", "manifest", "manifestere", "manifesting", "manifestation", "lucky girl", "lucky girl syndrome", "universet", "universe", "the universe", "stjernerne", "horoskop", "horoscope", "stjernetegn", "zodiac", "vædder", "skorpion", "stenbuk", "vandmand", "mercury retrograde", "merkur retrograd", "krystal", "krystaller", "crystals", "tarot", "energier", "aura", "held", "energi", "vibes"]], ["glad", "sloejfe", 1, ["magi", "magisk", "magic", "magical", "trylle", "trylleslag", "trylleri", "fairy", "fairycore", "whimsy", "whimsical", "drøm", "drømme", "dream", "dreamy", "drømmende", "eventyr", "fairytale", "prinsesse", "princess", "enhjørning", "unicorn", "regnbue", "rainbow", "glimmer", "glitter", "sparkle", "sparkly", "stjerne", "stjerner", "star", "ønske"]], ["forelsket", "blink", 3, ["crush", "crusher", "crushes", "forelsket", "in love", "kæreste", "kæresten", "boyfriend", "girlfriend", "bf", "gf", "kæresteri", "date", "dates", "dating", "dater", "daten", "første date", "first date", "tinder", "hinge", "bumble", "match", "matchede", "flirt", "flirter", "flirte", "flirty", "kysse", "kisses", "xoxo", "love you", "elsker dig", "ily", "ilysm", "loverboy", "situationship", "talking stage", "snakker sammen", "ex", "eks", "eksen", "ex'en", "red flag", "red flags", "rødt flag", "green flag", "grønt flag", "beige flag", "ick", "delulu", "delusional", "delulu is the solulu", "rizz", "rizzed", "rizzer", "pull", "pulled", "scorede", "score", "hottie", "smuk", "smukke", "pæn", "kys", "kiss", "elsker", "love"]], ["sod", "", 2, ["krammer", "virtual hug", "omsorg", "passe på", "take care", "pas på", "stakkel", "poor thing", "åh nej stakkel", "trøst", "trøste", "comfort", "støtte", "support", "her for dig", "here for you", "du er ikke alene", "not alone", "ked af det", "græder", "crying", "tårer", "tears", "kærlighed", "kram", "hug", "hjerte", "hjerter"]], ["sassy", "negle", 1, ["negl", "negle", "neglene", "nails", "nail", "neglelak", "nail polish", "manicure", "manicura", "pedicure", "gel", "gelé", "gele", "shellac", "akryl", "acrylic", "acrylics", "french", "french nails", "nail art", "nailart", "negleklinik", "neglesalon", "nail salon", "nails done", "nye negle", "new nails", "press on", "press-ons"]], ["sassy", "sloejfe", 1, ["makeup", "make up", "make-up", "sminke", "sminket", "sminker", "lipgloss", "lip gloss", "læbestift", "lipstick", "mascara", "eyeliner", "winged", "vippe", "vipper", "lashes", "lash", "lashlift", "bryn", "brows", "brow lamination", "blush", "rouge", "foundation", "concealer", "highlighter", "glowy", "dewy", "skincare", "skin care", "hudpleje", "serum", "creme", "cream", "ansigtsmaske", "face mask", "spejl", "mirror", "selfie", "selfies", "filter", "filtre", "grwm", "get ready with me", "gør mig klar", "glam", "glamour", "glamorøs", "sephora", "matas", "normal", "rhode", "sol de janeiro", "drunk elephant", "stanley", "stanley cup", "glow", "lip", "lips", "læber"]], ["sassy", "sloejfe", 1, ["outfit", "outfits", "ootd", "fits", "fitcheck", "fit check", "outfit check", "tøj", "tøjet", "clothes", "kjole", "kjolen", "dress", "nederdel", "skirt", "mini skirt", "toppen", "crop top", "jeans", "bukser", "pants", "leggings", "sweat", "hoodie", "hættetrøje", "jakke", "jacket", "frakke", "coat", "sko", "shoes", "stiletter", "heels", "høje hæle", "sneakers", "støvler", "boots", "ugg", "uggs", "taske", "tasken", "bag", "handbag", "it bag", "smykker", "jewelry", "halskæde", "necklace", "øreringe", "earrings", "drip", "dripping", "drippy", "stylish", "fashion", "mode", "trendy", "trend", "trends", "aesthetic", "æstetisk", "clean girl", "that girl", "old money", "coquette", "balletcore", "ballerina", "mob wife", "tomato girl", "vanilla girl", "cherry", "kirsebær", "sløjfe", "sløjfer", "bow", "bows", "ribbon", "lyserød", "lyserøde", "barbie", "barbiecore", "hello kitty"]], ["sassy", "harflip", 1, ["hår", "håret", "hair", "hair flip", "hairflip", "frisure", "hairstyle", "krøller", "curls", "krølle", "glat", "straight", "fletning", "fletninger", "braids", "hestehale", "ponytail", "knold", "bun", "messy bun", "claw clip", "klemme", "hårklemme", "blowout", "føntørret", "dyson", "airwrap", "extensions", "hairextensions", "farvet", "bleget", "blond", "blondine", "brunette", "rødhåret", "frisør", "frisøren", "hairdresser", "salon"]], ["glad", "sloejfe", 1, ["shopping", "shoppe", "shopper", "shoppede", "køb", "købe", "købte", "købt", "buy", "bought", "haul", "shein", "temu", "zara", "h&m", "hm", "bershka", "pandora", "vinted", "zalando", "amazon", "online", "tilbud", "udsalg", "sale", "black friday", "rabat", "discount", "rabatkode", "gratis", "billigt", "cheap", "dyrt", "expensive", "penge", "money", "cash", "mobilepay", "swipe", "girl math", "pigematematik", "treat yourself", "forkæl dig selv", "forkæl", "treat", "fortjent", "deserve", "i deserve", "jeg fortjener"]], ["fest", "festhat", 1, ["bytur", "i byen", "byen", "night out", "going out", "ud i aften", "ud at feste", "pregame", "forfest", "forfester", "efterfest", "afterparty", "after party", "club", "klubben", "natklub", "nightclub", "bar", "baren", "barer", "drinks", "cocktail", "cocktails", "mojito", "aperol", "aperol spritz", "spritz", "hugo", "vin", "wine", "rosé", "champagne", "shots", "shottes", "dj", "musik", "music", "sang", "sangen", "song", "playlist", "spotify", "taylor swift", "swifties", "beyonce", "sabrina", "sabrina carpenter", "chappell", "chappell roan", "charli", "charli xcx", "brat", "brat summer", "olivia rodrigo", "ariana", "ariana grande", "dua lipa", "tate mcrae", "doechii"]], ["sod", "sloejfe", 1, ["girlie", "girly", "girlhood", "pigeagtig", "piget", "pigede", "pigetur", "girls night", "pigeaften", "girls trip", "tøser", "tøs", "tøsen", "tøsedreng", "søs", "chick", "chicks", "ladies", "femme", "feminin", "feminine", "soft girl", "pastel", "lyserød", "blomst", "blomster", "flower", "flowers", "buket", "clouds", "pige", "piger", "girl", "girls", "pink", "svane", "bobler", "engel"]], ["cool", "", 1, ["goth", "gothic", "emo", "grunge", "dark feminine", "dark academia", "vampyr", "vampire", "twilight", "wednesday", "alternative", "punk", "metal", "heavy", "sort tøj", "alt girl"]], ["cool", "", 1, ["sommer", "sommeren", "summer", "sommerferie", "summer break", "ferie", "ferien", "holiday", "vacation", "vacay", "strand", "stranden", "beach", "solen", "sunny", "solskin", "solcreme", "sunscreen", "bikini", "badetøj", "swim", "svømme", "bade", "pool", "poolen", "havet", "ocean", "ice cream", "sommerhus", "sommerhuset", "rejse", "rejser", "travel", "trip", "udlandet", "abroad", "spanien", "mallorca", "ibiza", "grækenland", "italien", "tyrkiet", "dubai", "bali", "thailand", "hot girl summer", "varm", "varmt", "hedebølge", "heatwave", "sol", "is"]], ["glad", "", 1, ["jul", "julen", "christmas", "xmas", "juleaften", "julefrokost", "julefrokosten", "nisse", "nissen", "nisser", "julemand", "julemanden", "santa", "gifts", "presents", "juletræ", "træet", "sne", "snow", "snowing", "vinter", "vinteren", "winter", "kold", "koldt", "cold", "fryser", "freezing", "hygge", "hyggelig", "hyggeligt", "cozy", "cosy", "stearinlys", "candles", "kakao", "hot chocolate", "gløgg", "æbleskiver", "pebernødder", "småkager", "cookies", "nytår", "nytårsaften", "new year", "nye år", "godt nytår", "happy new year", "fyrværkeri", "fireworks", "påske", "easter", "fastelavn", "halloween", "efterår", "efteråret", "autumn", "fall", "pumpkin", "pumpkin spice", "græskar", "blade", "leaves"]], ["fest", "festhat", 1, ["fredag", "fredagen", "friday", "tgif", "thank god it's friday", "weekend", "weekenden", "endelig weekend", "endelig fredag", "finally friday", "sidste dag", "last day", "fri snart", "almost weekend", "næsten weekend", "fredagsslik", "fredagshygge", "fredagsbar"]], ["forelsket", "krone", 2, ["bal", "ballet", "skolebal", "skoleballet", "galla", "gallafest", "gallaen", "prom", "prom king", "prom queen", "balkonge", "balkongen", "baldronning", "baldronningen", "konge", "kongen", "king", "krone", "kronen", "kronet", "stemme på", "stemmer", "afstemning", "vote", "vinder af ballet", "balkjole", "corsage", "buket", "limousine", "limo", "slow dance", "slowdance", "danse med mig", "vil du danse"]], ["sassy", "harflip", 2, ["makeover", "make over", "forvandling", "forvandle", "forvandler", "forvandlet", "ny stil", "ny look", "nyt look", "nyt hår", "klippe", "klippet", "klipning", "frisør", "ombygning", "før og efter", "before and after", "transformation", "transform", "ændre dig", "ændrer", "forandret", "forandring", "glow up", "glowup", "upgrade", "grim ælling", "ugly duckling", "svane", "ny mig", "new me"]], ["sassy", "blink", 2, ["væddemål", "vædde", "vædder", "vædede", "bet", "bets", "væddemålet", "udfordring", "udfordre", "challenge", "dare", "tør du", "jeg tør", "jeg vædder", "hvad vædder du", "indsats", "jeg vinder", "du taber", "tabe", "taber", "vinde", "vinder", "vandt", "tabte", "game", "spillet", "regler", "rules", "deal", "aftalen"]], ["sassy", "krone", 2, ["populær", "populære", "popular", "den populære", "kliken", "klike", "clique", "it girl", "it-girl", "queen bee", "cool kids", "de seje", "de søde piger", "plastics", "plastikkerne", "mean girls", "mean girl", "den nye", "new girl", "ny elev", "ny pige", "alle kender", "alle snakker om", "berømt", "famous", "kendt", "kendis", "celeb", "celebrity", "stjerne", "superstjerne"]], ["klog", "", 2, ["nørd", "nørden", "nørdet", "nerd", "nerdy", "geek", "loner", "ensom", "alene", "alone", "særling", "weirdo", "freak", "outsider", "antisocial", "asocial", "indadvendt", "introvert", "stille type", "bøger", "bog", "læser", "læse", "reading", "bibliotek", "library", "kunst", "kunstner", "artist", "tegne", "tegner", "male", "maler", "fotograf", "fotografi", "kamera", "camera", "billeder", "photographer", "guitar", "digte"]], ["sassy", "sloejfe", 3, ["fetch", "so fetch", "pink", "lyserød", "onsdag", "wednesday", "on wednesdays", "get in loser", "you can't sit with us", "du kan ikke sidde med os", "sidde med os", "burn book", "brændebog", "regina", "gretchen", "karen", "grool", "four for you", "glen coco", "she doesn't even go here", "hun går her ikke engang", "boo you whore", "is butter a carb", "you go glen coco", "limit does not exist", "grænsen findes ikke"]], ["sassy", "oejenrul", 3, ["as if", "ugh as if", "whatever", "watever", "fuldstændig", "buggin", "bugging", "way harsh", "ret hårdt", "alaïa", "alaia", "monet", "en monet", "hopeless", "håbløs", "håbløst", "clueless", "uden en anelse", "anelse", "ingen anelse", "no clue", "aner ikke", "aner det ikke"]], ["sur", "", 2, ["hader", "hade", "hate", "i hate", "jeg hader", "hader dig", "hate you", "10 things", "ti ting", "liste over", "grunde til", "reasons", "hader alt", "hader det", "hader ham", "hader hende", "hader at", "elsker at hade", "love to hate", "kat", "patrick", "bianca"]], ["sassy", "", 1, ["influencer", "influencere", "følgere", "følger", "followers", "follow", "likes", "like", "liket", "liker", "views", "visninger", "viral", "gik viralt", "går viralt", "trending", "trend", "for you page", "fyp", "for you", "tiktok", "tiktoker", "tik tok", "instagram", "insta", "story", "stories", "reels", "reel", "youtube", "youtuber", "vlog", "vlogger", "streamer", "stream", "live", "livestream", "går live", "sponsor", "sponsoreret", "reklame", "ad", "brand", "brand deal", "samarbejde", "content", "indhold", "creator", "skaber", "post", "poste", "poster", "opslag", "kommentar", "kommentarer", "comments", "algoritme", "algoritmen"]], ["trist", "", 4, ["slå op", "slog op", "slået op", "slår op", "break up", "breakup", "broke up", "dumpet", "dumpede", "dumper", "dumped", "forladt", "forlod mig", "gik fra mig", "gået fra hinanden", "skilt", "skilles", "single", "single igen", "eksen", "ex", "eks", "ekskæreste", "utro", "utroskab", "cheat", "cheated", "cheating", "var utro", "bedrager", "bedraget", "hjerteknust", "heartbroken", "knust hjerte", "knust", "græd", "grædt", "græder over"]], ["forelsket", "blink", 3, ["forelsket", "forelske", "forelskelse", "in love", "falling for", "falder for", "faldet for", "sommerfugle", "butterflies", "kysse", "kyssede", "kysser", "kys", "kiss", "kissed", "første kys", "first kiss", "kærlighed", "love", "elsker dig", "i love you", "jeg elsker dig", "kan lide dig", "i like you", "jeg kan lide", "crush på", "har et crush", "sød ved", "hånd i hånd", "holde i hånden", "date", "stævnemøde", "romantisk", "romantic", "romantik"]], ["chok", "", 3, ["sandheden", "sandhed", "truth", "tell the truth", "sig sandheden", "løgn", "løgne", "løj", "lyver", "liar", "lie", "lied", "hemmeligheden", "afsløre", "afsløret", "afslører", "exposed", "expose", "busted", "bagvasket", "bagtale", "bag min ryg", "behind my back", "forrådt", "forråde", "forræder", "betrayed", "svigtet", "svigte", "stoler på", "trust", "tillid", "falsk", "fake", "two faced", "to ansigter", "slange", "snake", "slanger"]], ["sassy", "", 2, ["hævn", "hævne", "revenge", "payback", "betale tilbage", "tilbage til", "ond", "onde", "evil", "villain", "skurk", "plan b", "plan", "udspekuleret", "manipulere", "manipulerer", "manipulation", "scheme", "intrige", "intriger", "drama", "dramaet", "sabotage", "sabotere", "ødelægge", "ødelægger", "ruin", "ruinere"]], ["cowboy", "", 3, ["hest", "heste", "hesten", "horse", "horses", "ride", "rider", "ridning", "riding", "sadel", "staldl", "stald", "stalden", "pony", "ponyer", "natur", "naturen", "skov", "skoven", "forest", "bjerg", "bjerge", "mountain", "vandre", "vandretur", "hike", "hiking", "camping", "telt", "bål", "bålet", "campfire", "sø", "søen", "lake", "flod", "marken", "mark", "yeehaw", "yee haw", "cowboy", "cowgirl", "howdy"]], ["glad", "", 1, ["mor", "mors", "moren", "mom", "mommy", "mama", "mamma", "mother", "far", "fars", "faren", "dad", "daddy", "papa", "father", "forældre", "forældrene", "parents", "min mor", "min far", "stedmor", "stedfar", "bonusmor", "bonusfar", "mormor", "morfar", "farmor", "farfar", "bedstemor", "bedstefar", "bedste", "grandma", "grandpa", "familie", "familien", "family"]], ["sassy", "oejenrul", 1, ["søster", "søsteren", "lillesøster", "storesøster", "sister", "bror", "broren", "lillebror", "storebror", "brother", "søskende", "siblings", "tvilling", "tvillinger", "twins", "kusine", "fætter", "cousin"]], ["glad", "", 1, ["ven", "venner", "vennen", "veninde", "veninderne", "friend", "friends", "bestie", "bff", "bedste ven", "bedste veninde", "gruppe", "gruppen", "gruppechat", "groupchat", "group chat", "banden", "squad", "crew", "holdet", "klikken", "pigerne", "drengene", "boys", "the boys", "the girls", "ladies", "tøserne", "sammen", "together"]], ["glad", "", 1, ["hjem", "hjemme", "hjemad", "home", "huset", "hus", "house", "lejlighed", "apartment", "værelse", "værelset", "room", "my room", "mit værelse", "seng", "sengen", "dyne", "dynen", "pude", "puder", "køkken", "køkkenet", "stue", "stuen", "bad", "badeværelse", "bathroom", "toilet", "have", "haven", "garage", "dør", "døren", "vindue", "nøgle", "nøgler"]], ["traet", "", 1, ["arbejde", "arbejder", "arbejdet", "job", "jobbet", "work", "working", "vagt", "vagter", "shift", "nattevagt", "chef", "chefen", "boss", "fyret", "fired", "ansat", "løn", "lønnen", "salary", "penge", "money", "rig", "rich", "fattig", "poor", "broke", "flad", "dyr", "dyrt", "expensive", "billig", "betale", "betaler", "betalt", "regning", "regningen", "husleje", "rent", "sygeplejerske", "nurse", "hospital", "læge", "doctor"]], ["cool", "", 1, ["bil", "bilen", "biler", "car", "cars", "køre", "kører", "kørte", "drive", "driving", "kørekort", "license", "køreskole", "tank", "tanke", "benzin", "parkering", "parkere", "motor", "cykel", "cyklen", "cykle", "bike", "knallert", "scooter", "bus", "bussen", "tog", "toget", "taxa", "taxi", "uber", "fly", "flyet", "lufthavn", "airport", "rejse", "rejsen", "trip"]], ["sulten", "", 1, ["pizza", "burger", "burgere", "pommes", "fritter", "fries", "kylling", "chicken", "nuggets", "taco", "tacos", "sushi", "pasta", "spaghetti", "salat", "salad", "sandwich", "toast", "morgenmad", "breakfast", "frokost", "aftensmad", "middag", "dinner", "is", "isen", "softice", "milkshake", "smoothie", "juice", "sodavand", "cola", "boba", "bubble tea", "te", "kakao", "vand", "vandet", "kage", "kager", "cookies", "småkager", "donut", "donuts", "slik", "chips", "popcorn", "chokolade", "snack", "snacks", "sulten", "mæt", "spise", "spiste", "spiser", "smage", "smager", "lækker mad", "restaurant", "café", "cafe", "mcdonalds", "takeaway"]], ["nysgerrig", "", 1, ["telefon", "telefonen", "phone", "mobil", "mobilen", "iphone", "samsung", "opkald", "ringe", "ringer", "ringede", "call", "called", "calling", "svare", "svarer", "svarede", "ubesvaret", "besked", "beskeder", "text", "texting", "sms", "skriv", "skrev", "skriver", "sendte", "send", "chat", "chatter", "snap", "snapchat", "streak", "streaks", "facetime", "videoopkald", "oplader", "batteri", "wifi", "internet", "net", "kode"]], ["fest", "", 1, ["musik", "music", "sang", "sange", "song", "songs", "synge", "synger", "sing", "singing", "karaoke", "koncert", "concert", "festival", "festivalen", "roskilde", "smukfest", "band", "rapper", "rap", "pop", "playlist", "spotify", "høretelefoner", "headphones", "airpods", "dans", "danse", "danser", "dansede", "dance", "dancing", "tiktok dans", "koreografi", "disco", "dj", "beat", "bass"]], ["cool", "", 1, ["sport", "træning", "træne", "træner", "gym", "fitness", "fitnesscenter", "workout", "løbe", "løbetur", "run", "run club", "fodbold", "football", "soccer", "håndbold", "basketball", "basket", "volleyball", "svømning", "svømme", "cheerleader", "cheer", "cheerleading", "pompom", "kampen", "mål", "goal", "team", "aktiv", "sved", "svedig", "muskler", "muskel", "stærk", "pilates", "yoga"]], ["cool", "", 1, ["gaming", "gamer", "game", "games", "spil", "spille", "spiller", "spillede", "playstation", "ps5", "xbox", "nintendo", "switch", "fortnite", "minecraft", "roblox", "fifa", "fc", "cod", "call of duty", "valorant", "league", "lol", "discord", "controller", "level", "levelet", "boss", "respawn", "gg", "noob", "n00b", "pro", "tryhard", "clutch", "lag", "lagger"]], ["tvivl", "", 1, ["frikvarter", "pause", "kantine", "kantinen", "skab", "skabet", "locker", "gang", "gangen", "hall", "klassen", "klasselokale", "lærer", "læreren", "lærerne", "rektor", "rektoren", "principal", "time", "timen", "lektion", "fravær", "pjække", "pjækker", "skipper", "skip", "for sent", "sent", "fremlæggelse", "præsentation", "presentation", "gruppearbejde", "projekt", "karakter", "karakterer", "eksamen", "eksamenen", "test", "prøve", "prøven", "snyde", "snyder", "cheat", "skolebus", "skolen", "gymnasiet", "high school", "campus", "college", "uni", "universitet"]], ["fest", "festhat", 3, ["hjemmefest", "husfest", "house party", "fest hos", "kommer du til festen", "er du med", "hvem kommer", "invitation", "inviteret", "invited", "inviterer", "pool party", "poolfest", "pool", "poolen", "bål", "strandfest", "efterfest", "afterparty", "drukket", "fuld", "beruset", "drunk", "tømmermænd", "hangover", "øl", "beer", "vin", "wine", "shots", "drinkinglege", "beer pong", "truth or dare", "sandhed eller konsekvens", "flaske", "flasken", "spin the bottle", "drej flasken"]], ["sassy", "sloejfe", 1, ["hvad har du på", "har på", "tag på", "tage på", "prøve", "prøver", "prøvede", "try on", "passer", "fits", "størrelse", "size", "garderobe", "skab", "closet", "ny kjole", "nye sko", "nyt tøj", "skjorte", "t-shirt", "tshirt", "blazer", "habit", "jakkesæt", "suit", "slips", "tie", "hue", "beanie", "kasket", "briller", "solbriller", "sunglasses", "smykke", "ur", "watch", "parfume", "perfume", "duft", "lugter godt", "smells good"]], ["glad", "", 3, ["glad", "gladere", "lykkelig", "happy", "smiler", "smilede", "grine", "grinede", "spændt", "excited", "forventning", "lettet", "relieved", "endelig", "finally", "fedt", "cool", "awesome", "skønt", "dejligt", "wow", "jubii", "hurra", "yay", "elsker det", "love it", "bedste", "best", "fantastisk"]], ["trist", "", 4, ["ked af det", "trist", "sad", "sorg", "græde", "græder", "græd", "crying", "tårer", "tears", "ensom", "lonely", "alene", "deprimeret", "nede", "down", "savner", "savne", "miss you", "jeg savner", "vemodig", "skuffet", "disappointed", "såret", "hurt", "ondt", "smerte", "pain"]], ["sur", "", 4, ["sur", "vred", "angry", "mad", "rasende", "furious", "irriteret", "annoyed", "træls", "irriterende", "hader det", "hold kæft", "shut up", "klap i", "stop det", "lad være", "leave me alone", "lad mig være", "gå væk", "go away", "skrid", "fuck af", "forsvind"]], ["pinlig", "", 3, ["nervøs", "nervous", "bange", "scared", "afraid", "angst", "frygt", "rystende", "ryster", "svedig", "sveder", "panik", "panic", "stress", "hjertebanken", "hvad hvis", "what if", "pinligt", "embarrassed", "rødmer", "blush", "rødme", "genert", "shy"]], ["chok", "", 3, ["overraskelse", "surprise", "overrasket", "surprised", "uventet", "unexpected", "plot twist", "wow", "hold da op", "nej da", "nej vel", "seriously", "ikke rigtig", "what", "hvad sker der", "åh gud", "oh my god", "omg", "wauw"]], ["forelsket", "klap", 3, ["du ser godt ud", "ser godt ud", "smuk", "smukke", "beautiful", "pretty", "pæn", "pænt", "flot", "handsome", "lækker", "cute", "sød", "nuttet", "gorgeous", "stunning", "wow du", "wow hvor", "fantastisk ud", "elsker dit", "love your", "din kjole", "dit hår", "dine øjne", "eyes", "øjne", "smil", "smile", "stil", "style"]], ["klovn", "", 3, ["taber", "loser", "nørd", "freak", "klovn", "clown", "grim", "ugly", "dum", "stupid", "idiot", "patetisk", "pathetic", "klam", "gross", "ynkelig", "lame", "kedelig", "boring", "cringe", "wannabe", "poser", "desperat", "desperate", "basic", "ude af stand", "ingen kan lide", "nobody likes"]], ["glad", "blink", 1, ["hejsa", "hello", "halløj", "hallo", "yo", "godmorgen", "good morning", "godaften", "velkommen", "welcome", "hvordan går det", "how are you", "går det godt", "hvad så", "what's up", "sup", "long time no see", "lang tid siden", "savnet dig", "missed you"]], ["traet", "", 1, ["nat", "natten", "night", "tonight", "i nat", "i aften", "aften", "evening", "sent", "late", "sent oppe", "vågen", "awake", "kan ikke sove", "søvnløs", "sove", "sover", "sleep", "seng", "godnat", "good night", "drømme", "drøm", "dream", "dreams", "mareridt", "nightmare", "stjerner", "måne", "moon", "morgen", "morning", "vækkeur"]], ["cool", "", 1, ["vejret", "weather", "regn", "regner", "rain", "raining", "sol", "solen", "sunny", "varmt", "varme", "hot", "koldt", "kold", "cold", "frost", "sne", "sner", "snow", "storm", "torden", "blæser", "blæst", "wind", "vind", "tåge", "gråvejr", "paraply", "umbrella"]], ["sod", "", 1, ["hund", "hunden", "hunde", "dog", "dogs", "hvalp", "puppy", "kat", "katten", "katte", "cat", "cats", "killing", "kitten", "kanin", "bunny", "hamster", "fugl", "fisk", "dyr", "animal", "animals", "ko", "grise", "gris", "pig", "and", "duck", "hest", "frø", "frog", "slange", "edderkop", "spider"]], ["tvivl", "", 1, ["tid", "tiden", "time", "ur", "klokken", "o'clock", "minut", "minutter", "minutes", "sekund", "sekunder", "timer", "hours", "dag", "dage", "days", "uge", "uger", "week", "måned", "måneder", "år", "years", "altid", "always", "aldrig", "never", "snart", "soon", "lige nu", "right now", "med det samme", "immediately", "vent", "venter", "waiting", "forsinket", "for sent", "too late", "hurtig", "hurtigt", "langsom"]], ["tvivl", "", 1, ["hvorfor", "why", "hvordan kan", "how could", "hvordan kunne", "hvad tænkte du", "what were you thinking", "hvad mener du", "what do you mean", "hvad snakker du om", "hvad laver du", "what are you doing", "hvem er du", "who are you", "er du sikker", "are you sure", "mener du det", "do you mean it"]], ["sod", "", 3, ["tilgiv", "tilgive", "tilgiver", "tilgivelse", "forgive", "forgiveness", "jeg er ked af det", "i'm sorry", "im sorry", "undskyld", "sorry", "beklager", "my bad", "min fejl", "anden chance", "second chance", "giv mig en chance", "en chance", "fortryder", "regret", "kan vi snakke", "can we talk", "vi skal snakke", "we need to talk"]], ["stolt", "harflip", 2, ["vær dig selv", "be yourself", "dig selv", "yourself", "selvtillid", "confidence", "confident", "selvværd", "stolt af mig selv", "elsk dig selv", "love yourself", "self love", "du er nok", "you are enough", "ægte", "authentic", "autentisk", "ingen er perfekte", "nobody is perfect", "unik", "unique", "special", "speciel", "anderledes", "different"]], ["glad", "sloejfe", 1, ["shopping", "shoppe", "mall", "center", "storcenter", "butik", "butikken", "butikker", "store", "shop", "prøverum", "kassen", "købe", "køber", "købte", "bought", "pose", "poser", "bags", "udsalg", "sale", "tilbud", "rabat", "black friday", "tøjbutik", "kreditkort", "credit card", "dankort", "mobilepay"]], ["sassy", "", 1, ["selfie", "selfies", "foto", "fotos", "photo", "photos", "billede", "billeder", "picture", "pictures", "tage et billede", "take a picture", "kamera", "kameraet", "camera", "film", "filme", "filmer", "video", "videoer", "optage", "optager", "recording", "smil til kameraet", "say cheese", "cheese", "pose", "posere", "filter", "redigere", "edit", "photoshop"]], ["glad", "", 1, ["fine", "aftale", "deal", "selvfølgelig", "of course", "perfekt", "perfect", "lyder godt", "sounds good", "det gør vi", "let's do it", "jeg er med", "i'm in", "im in", "count me in", "med på den"]], ["sur", "oejenrul", 3, ["nej", "no", "nope", "aldrig", "never", "ikke en chance", "no way", "glem det", "forget it", "ikke tale om", "absolut ikke", "absolutely not", "nej tak", "no thanks", "ingen måde", "ikke i dag", "not today", "not now", "ikke nu"]], ["fest", "klap", 1, ["yep", "absolut", "absolutely", "helt sikkert", "definitely", "selvfølgelig", "ja tak", "yes please", "ja ja", "hell yes", "fuck ja", "hell yeah"]], ["chok", "", 3, ["fuck", "fucking", "shit", "lort", "pis", "pisse", "helvede", "hell", "satan", "for fanden", "damn", "dammit", "crap", "fandme", "fandeme", "sgu", "kraftedeme", "kraftedme", "hold kæft", "holy", "bitch", "røv", "ass", "bøsse", "lorte"]], ["nysgerrig", "te", 2, ["hemmelighed", "hemmeligt", "secret", "secrets", "hysj", "shh", "shhh", "tys", "lov mig", "promise", "sværg", "swear", "pinky promise", "lillefingerløfte", "mellem os", "between us", "sig det ikke til nogen", "don't tell anyone", "ingen må vide", "nobody can know", "skjule", "skjuler", "gemme", "gemmer", "skjult"]], ["nysgerrig", "te", 3, ["har du hørt", "did you hear", "hørte du", "gæt hvem", "guess who", "gæt hvad", "guess what", "ved du hvad", "you know what", "du gætter aldrig", "you'll never guess", "alle siger", "everyone says", "folk siger", "people say", "de siger", "they say", "hun sagde", "she said", "han sagde", "he said", "hvad sagde hun", "hvad sagde han", "rygtet", "rumor"]], ["forelsket", "blink", 3, ["hot", "hotte", "sexy", "lækker", "lækre", "tiltrækkende", "attractive", "charmerende", "charming", "flirter", "flirt", "blinker", "blink", "wink", "tjekker ud", "checking out", "stirrer", "staring", "kigger på dig", "looking at you", "abs", "mavemuskler", "muskler", "arme", "smil", "smile", "øjne", "eyes", "læber", "lips"]], ["chok", "", 1, ["hjælp", "help", "nødsituation", "emergency", "katastrofe", "disaster", "kaos", "chaos", "gik galt", "went wrong", "ødelagt", "broken", "ødelagde", "faldt", "fell", "faldet", "spildt", "spilled", "brændt", "burnt", "glemt", "forgot", "tabt", "dropped", "mistet", "lost", "gået i stykker", "i stykker", "ups", "oops", "hovsa", "åh nej", "oh no", "nej nej nej"]], ["sassy", "te", 1, ["girl dinner", "pigemiddag", "snacktallerken", "kaffe og", "iskaffe", "iced latte", "matcha", "stanley", "vandflaske", "dyre kaffe", "starbucks", "joe", "sallads", "salat igen", "diæt", "diet", "kur", "kalorier", "calories", "protein", "proteinbar"]], ["cool", "", 1, ["sommerferie", "ferie", "ferien", "vacation", "holiday", "strand", "stranden", "beach", "bikini", "badetøj", "solbad", "solcreme", "sommerhus", "cabin", "pool", "poolen", "hav", "havet", "ocean", "bølger", "surf", "surfe", "is på stranden", "road trip", "roadtrip", "interrail", "charter", "mallorca", "spanien", "rom", "paris", "london", "new york", "la", "california", "hawaii"]], ["fest", "festhat", 1, ["jul", "christmas", "juleaften", "gave", "gaver", "present", "presents", "fødselsdag", "birthday", "bday", "kage", "lagkage", "lys", "candles", "ønske", "wish", "ønskeseddel", "nytår", "new year", "nytårsaften", "fyrværkeri", "valentinsdag", "valentine", "valentines", "halloween", "udklædning", "costume", "påske", "easter", "tillykke", "happy birthday", "congratulations"]], ["cool", "krone", 1, ["rig", "rich", "millionær", "millionaire", "milliard", "berømt", "famous", "drøm", "drømmer", "dream", "dreams", "fremtid", "future", "karriere", "career", "succes", "success", "stjerne", "star", "hollywood", "scene", "stage", "rød løber", "red carpet", "mode", "model", "designer", "chanel", "gucci", "prada", "dior", "louis vuitton", "lv", "hermès", "birkin", "rolex"]], ["trist", "", 1, ["syg", "sick", "ondt", "hurts", "hovedpine", "headache", "mavepine", "forkølet", "cold", "feber", "fever", "hoster", "host", "nyser", "træt", "tired", "svimmel", "dizzy", "læge", "doctor", "hospital", "skadestue", "plaster", "brækket", "broken", "blå mærke", "ømme"]], ["stolt", "klap", 3, ["vandt", "won", "we won", "vi vandt", "sejr", "victory", "mester", "champion", "champions", "guld", "gold", "førstepladsen", "first place", "nummer et", "number one", "bedst", "bedste", "best", "rekord", "record", "bestod", "passed", "klarede den", "made it", "lykkedes", "succeeded"]], ["trist", "harflip", 3, ["dramatisk", "dramatic", "drama", "scene", "lave en scene", "making a scene", "overdrive", "exaggerate", "værste dag", "worst day", "mit liv er slut", "my life is over", "jeg dør", "i'm dying", "jeg kan ikke tro", "i can't believe", "det er ikke fair", "it's not fair", "hvorfor mig", "why me", "tragisk", "tragic", "katastrofe"]]]</script>
+<script id="afinn" type="application/json">{"absorberet":1,"acceptere":1,"accepterede":1,"accepterer":1,"accepteres":1,"accepteret":1,"advare":-2,"advarede":-2,"advarer":-2,"advaret":-2,"advarsel":-3,"advarsler":-3,"advarslerne":-3,"afbrudt":-2,"afbryde":-2,"afbrydelse":-2,"afbrydelser":-2,"afbrydelserne":-2,"afbryder":-2,"affald":-1,"afgift":-1,"afgifter":-1,"afgørende":1,"afhængig":-1,"afhængige":-1,"afklaring":2,"aflivning":-1,"aflivningen":-1,"aflivninger":-1,"aflivningerne":-1,"aflyse":-2,"aflyser":-2,"aflyses":-2,"aflyst":-2,"aflyste":-2,"aflystes":-2,"afskedige":-1,"afskediges":-2,"afskediget":-2,"afsky":-3,"afskyede":-3,"afskyelig":-3,"afskyelige":-3,"afskyeligt":-3,"afskyet":-3,"afskyr":-3,"afslappende":2,"afslappet":2,"afsløre":-2,"afslører":-2,"afsmitning":-1,"afspore":-2,"afsporede":-2,"afsporer":-2,"afsporet":-2,"afspænding":2,"afspærre":-2,"afspærrede":-2,"afspærrer":-2,"afspærret":-2,"afstandtagen":-2,"aftale":1,"aftalebrud":-2,"aftalt":1,"aftalt spil":-3,"afvente":-1,"afvigende":-1,"afvise":-1,"afviser":-1,"afvisning":-2,"afvisningen":-2,"afvisninger":-2,"afvisningerne":-2,"afvist":-2,"afviste":-1,"afværge":1,"afværges":1,"aggression":-2,"aggressioner":-2,"aggressiv":-2,"aggressive":-2,"aggressivitet":-2,"aggressivt":-2,"agte":2,"agtet":2,"ak":-1,"akavet":-2,"aktiv":1,"aktiver":2,"alarm":-2,"alarmerende":-2,"alarmering":-2,"alarmister":-2,"alene":-1,"allergisk":-2,"altereret":-2,"ambitiøs":2,"ambitiøse":2,"ambitiøst":2,"ambivalent":-1,"amok":-3,"analfabet":-2,"analfabeter":-2,"analfabetisme":-2,"anbefale":2,"anbefalede":2,"anbefaler":2,"anbefaling":2,"anbefalingen":2,"anbefalinger":2,"anbefalingerne":2,"anerkendelse":2,"anerkendelsen":2,"anerkendelser":2,"anerkendelserne":2,"anerkendt":2,"anerkendte":2,"anger":-2,"angers":-2,"angreb":-1,"angrebet":-1,"angrebskrig":-2,"angribe":-1,"angriber":-1,"angst":-3,"angste":-3,"angsten":-3,"angstens":-3,"angstprovokerende":-3,"anholdelse":-2,"anholdelser":-2,"anholdt":-3,"anholdte":-2,"anklage":-2,"anklagede":-2,"anklaget":-2,"anmelde":-1,"anmeldt":-1,"anmeldte":-1,"annullere":-1,"annullerer":-1,"annulleret":-1,"annullering":-1,"anspændt":-2,"ansvarlig":2,"ansvarligt":2,"ansvarsbevidst":2,"antagonistisk":-2,"anti":-1,"antihumanistisk":-2,"apati":-3,"apatiske":-3,"apokalyptisk":-2,"appellere":-1,"appellerede":-1,"appellerer":-1,"appelleret":-1,"arbejdsløs":-2,"arbejdsløshed":-2,"arbejdsløsheden":-2,"arbejdsløshedens":-2,"arbejdsnedlæggelse":-2,"arbejdsnedlæggelser":-2,"arrogance":-2,"arrogant":-2,"arrogante":-2,"attraktion":2,"avanceret":1,"badass":-3,"bakkes":1,"ballade":-2,"ballademager":-1,"bange":-2,"bankerot":-3,"barmhjertighed":2,"barmhjertigheden":2,"barmhjertigheds":2,"barnlig":-2,"barriere":-2,"barsk":-2,"barske":-2,"barskere":-2,"bastard":-4,"bebrejde":-2,"bebrejder":-2,"bebyrdet":-2,"bede":1,"bedemandsansigt":-2,"bedende":1,"beder":1,"bedrag":-3,"bedrage":-3,"bedrager":-3,"bedrageri":-3,"bedrageriske":-3,"bedraget":-3,"bedre":2,"bedrevidende":-2,"bedrøve":-2,"bedrøvet":-2,"bedste":3,"befrielse":2,"befrielsen":2,"befrielsens":2,"befrielser":2,"befrielserne":2,"befriende":2,"begejstre":4,"begejstrede":4,"begejstrer":4,"begejstres":4,"begejstret":4,"begravelse":-1,"begravelser":-1,"begræde":-2,"begrænse":-1,"begrænsede":-1,"begrænser":-1,"begrænset":-1,"begrænsning":-1,"begunstiget":2,"begå":1,"begået":1,"begår":1,"behage":1,"behagelig":2,"behandlingskrævende":-2,"beklagede":-2,"beklagende":-2,"beklager":-2,"bekostelig":-2,"bekræfte":1,"bekvem":2,"bekvemmelig":2,"bekvemmelighed":2,"bekvemmeligheder":2,"bekvemmelighederne":2,"bekvemmeligt":2,"bekvemt":2,"bekymre":-2,"bekymrede":-2,"bekymrende":-2,"bekymrer":-2,"bekymring":-2,"bekymringer":-2,"bekymringerne":-2,"bekæmpe":-1,"bekæmper":-1,"belaste":-2,"belastende":-2,"belastning":-2,"belastningen":-2,"belastninger":-2,"belastningerne":-2,"belønne":2,"belønnet":2,"belønning":2,"belønningen":2,"belønninger":2,"belønningerne":2,"bemærkelsesværdig":2,"bemærkelsesværdige":2,"bemærkelsesværdigt":2,"benlås":-2,"benægte":-2,"benægter":-2,"benægtere":-2,"benådet":2,"benådning":2,"berettiget":2,"berolige":2,"beroligede":2,"beroligende":2,"beroliger":2,"beroliget":2,"beruset":-2,"berygtede":-2,"berømmelse":1,"berøve":-2,"berøvede":-2,"berøvet":-2,"besat":2,"besejret":-2,"beskylde":-2,"beskylder":-2,"beskyldninger":-2,"beskyldt":-2,"beskytte":1,"beskytter":1,"beskyttet":1,"bestemt":2,"bestikke":-3,"bestride":-2,"bestrides":-2,"bestyrtelse":-2,"bestyrtelsen":-2,"bestyrtet":-2,"besvær":-2,"besværet":-2,"besværlig":-2,"besværligt":-2,"betagende":5,"betaget":3,"betale":-1,"betroet":2,"betryggende":2,"betydning":2,"betydningsfuld":2,"betydningsfuldt":2,"betændt":-2,"betænkelig":-2,"betænkelige":-2,"betænkelighed":-2,"betænkeligt":-2,"beundre":3,"beundrede":3,"beundrende":3,"beundrer":3,"beundret":3,"beundring":3,"beundringen":3,"bevares":-1,"bevaret":-1,"bidende":-3,"bifald":2,"bifalde":2,"bifalder":2,"bifaldt":2,"billethajer":-2,"bisse":-2,"bitter":-2,"bitterhed":-3,"bittert":-2,"bivirkning":-2,"bivirkningen":-2,"bivirkninger":-2,"bivirkningerne":-2,"bizarre":-2,"blah":-2,"blid":2,"blide":2,"blind":-1,"blockbuster":3,"blodige":-3,"blodsudgydelse":-3,"blodsudgydelsen":-3,"blodsudgydelser":-3,"blodsudgydelserne":-3,"blodtørstig":-2,"blodtørstige":-2,"blodtørstigt":-2,"blok":-1,"blokere":-1,"blokeret":-1,"blokering":-1,"blokke":-1,"blæser":3,"blødsøden":-2,"blåstempel":-2,"blåstemple":-2,"blåstemplede":-2,"blåstempler":-2,"blåstemplet":-2,"bombe":-1,"boost":1,"boostet":1,"boring":-2,"bort":-2,"bort fra":-2,"bortførelse":-2,"bortførelser":-2,"bortført":-2,"bortrykket":2,"bortvist":-2,"boykot":-2,"boykotte":-2,"boykottet":-2,"brand":-2,"bras":-3,"braste":-1,"brilliant":4,"briste":-1,"brokke":-2,"brokker":-2,"brudt":-1,"brutto":-2,"bryster":-2,"brændende":2,"brød":-1,"byder":1,"byrde":-2,"byrder":-2,"bæst":-3,"bølle":-1,"catchy":2,"censor":-2,"censorere":-2,"censureret":-2,"chance":2,"chancer":2,"charme":3,"charmerende":3,"chikane":-3,"chikanerede":-3,"chikaneret":-3,"chok":-2,"chokerende":-2,"chokeret":-2,"comeback":2,"comebacket":2,"cover-up":-3,"deaktivering":-1,"dedikeret":2,"defekte":-3,"defekter":-3,"dehumanisere":-2,"dehumaniserende":-2,"dehumaniseret":-2,"dejlig":3,"demonstraten":-1,"demonstrater":-1,"demonstraterne":-1,"demonstration":-1,"demoraliseret":-2,"depression":-2,"depressiv":-2,"depressivt":-2,"deprimerede":-2,"deprimeret":-2,"deroute":-2,"derouten":-2,"derouter":-2,"derouteren":-2,"desillusioneret":-2,"desorienteret":-2,"desperat":-3,"desperate":-3,"destruktion":-3,"destruktive":-3,"desværre":-2,"diamant":1,"diktatur":-2,"diktature":-2,"diktaturet":-2,"dilemma":-1,"diskonteret":-1,"diskriminere":-2,"diskriminerede":-2,"diskriminerende":-2,"diskriminerer":-2,"diskvalificere":-2,"diskvalificerer":-2,"diskvalificeret":-2,"distrahere":-2,"distraherer":-2,"distraheret":-2,"distraktion":-2,"dobbeltmoral":-3,"dolket":-2,"dom":-1,"domme":-1,"donere":1,"donerede":1,"donerer":1,"doneres":1,"doneret":1,"doven":-1,"dovenskab":-2,"dovent":-2,"drab":-3,"drabet":-3,"drabsforsøg":-3,"dristig":3,"dristigt":2,"drop":-1,"droppede":-2,"droppet":-2,"drukne":-2,"druknede":-2,"drukner":-2,"dræbe":-3,"dræber":-3,"dræbt":-3,"drænet":-2,"drømme":1,"dud":-2,"dulme":3,"dum":-2,"dumme":-3,"dumpe":-1,"dumpede":-1,"dumpet":-2,"dumsmart":-2,"dumsmarte":-2,"dumsmartere":-2,"dumsmartest":-2,"dumsmarteste":-2,"dumt":-2,"dydige":2,"dygtig":2,"dygtigere":2,"dygtigst":2,"dygtigt":2,"dyrebar":2,"dyrebare":2,"dyrebart":2,"dyrt":3,"dyrtid":-1,"dysfunktion":-2,"dyster":-2,"dysterhed":-1,"dystert":-2,"dystre":-2,"dø":-2,"død":-2,"døde":-3,"dødsdømt":-2,"dødsfald":-3,"dødstruslen":-3,"dødstrusler":-3,"dødstruslerne":-3,"dødstrussel":-3,"dødt":-2,"dødvande":-2,"dårlig":-3,"dårlige":-3,"dårligste":-3,"dårligt":-3,"effektiv":2,"effektivt":2,"efterladte":-2,"efterlevende":2,"efterspørgsel":-1,"eftertragtede":3,"eftertragtet":3,"eftertænksom":2,"egoisme":-3,"egoist":-3,"egoister":-3,"egoistisk":-3,"egoistiske":-3,"ekskluderer":-2,"eksklusiv":2,"ekspanderer":1,"eksponere":-1,"ekstase":3,"ekstatisk":4,"elegant":2,"elendig":-3,"elendige":-3,"elendighed":-3,"elendigheden":-3,"elendigt":-3,"elske":3,"elskede":3,"elskelig":3,"elskelige":3,"elsker":2,"elsket":3,"eminent":4,"eminente":4,"empatisk":2,"empatiske":2,"energisk":2,"enestående":3,"engagement":2,"engagere":1,"engagerede":1,"engagerer":1,"engageret":1,"enig":1,"enige":1,"enighed":2,"enigt":1,"enker":-1,"enorm":1,"enraging":-2,"ensom":-2,"ensomme":-2,"ensomt":-2,"ensporet":-2,"enthral":3,"entusiastiske":3,"error":-2,"etiske":2,"eufori":3,"euforisk":4,"eventyr":2,"eventyrlystne":2,"evne":2,"evner":2,"excellence":3,"fabelagtig":4,"fabelagtige":4,"fabelagtigt":4,"fad":-2,"fadæse":-2,"faking":-3,"faldende":-1,"faldet":-2,"fallit":-2,"fallit-erklæring":-2,"fallit-erklæringen":-2,"falske":-3,"falskneriet":-4,"fanatiker":-2,"fanatikere":-2,"fanden":-3,"fandme":-3,"fange":-2,"fanger":-2,"fanget":-2,"fantastisk":4,"fantastiske":4,"farce":-1,"fare":-2,"farlig":-2,"farligere":-2,"farligst":-2,"farligt":-2,"fascinere":3,"fascinerende":3,"fascinerer":3,"fascineret":3,"fascist":-2,"fascister":-2,"fattig":-2,"fattigdom":-2,"fattige":-2,"fattigere":-2,"fattigste":-2,"fattigt":-2,"favorisere":2,"favoriserer":2,"favorit":2,"favoritter":2,"febrilsk":-2,"febrilske":-2,"fed":2,"fedterøv":-3,"fej":-2,"fejl":-2,"fejlagtig":-2,"fejlbarlig":-2,"fejler":-2,"fejlet":-2,"fejlrapportering":-2,"fejltagelse":-2,"fejltagelsen":-2,"fejltagelser":-2,"fejre":3,"fejrede":3,"fejrer":3,"fejres":3,"fejret":3,"ferm":2,"fermt":2,"fest":1,"festlig":2,"festlige":2,"festligst":2,"festligste":2,"festligt":2,"fiasko":-3,"fik":2,"fiks":2,"fin":2,"fine":2,"fint":2,"fitness":1,"fjende":-2,"fjender":-2,"fjenderne":-2,"fjendskab":-2,"fjendskabet":-2,"fjendtlig":-2,"fjendtligt":-2,"fjolle":-1,"fjollede":-1,"fjollet":-1,"flagskib":2,"flerstrengede":2,"flerstrenget":2,"flop":-2,"flot":3,"flov":-2,"fluekneppende":-3,"flueknepperi":-3,"flueknepperiet":-3,"flydende":2,"flygter":-1,"fobisk":-2,"fokuseret":2,"for høje":-2,"for lidt":-2,"for lille":-2,"for meget":-2,"for stor":-2,"for tynd":-2,"foragt":-2,"foragte":-2,"foragteligt":-2,"foragtende":-2,"forargede":-3,"forarget":-3,"forbande":-1,"forbandet":-4,"forbavse":2,"forbavsende":2,"forbavset":2,"forbedre":2,"forbedrer":2,"forbedret":2,"forbedring":2,"forberedt":1,"forbigå":-1,"forbigået":-1,"forbillede":2,"forbilleder":2,"forbilledet":2,"forbitrede":-2,"forbløffende":2,"forbløffet":2,"forbrydelse":-2,"forbrydelsen":-2,"forbrydelser":-2,"forbrydelserne":-2,"forbud":-2,"forbudt":-2,"forbyde":-2,"forbydes":-2,"fordel":2,"fordele":2,"fordelen":2,"fordelene":2,"fordragelighed":2,"fordreje":-2,"fordrejer":-2,"fordømme":-2,"fordømmelse":-2,"fordømmer":-2,"fordømt":-2,"forebygge":-1,"forebygges":-1,"foregive":-1,"foregiver":-1,"foregribelse":1,"forene":2,"forenet":2,"foretrak":2,"foretrukken":2,"foretrække":2,"foretrækker":2,"forfalske":-3,"forfalskede":-3,"forfalskninger":-3,"forfremmet":1,"forfulgt":-2,"forfærdelige":-3,"forfærdet":-3,"forfølge":-2,"forfølger":-2,"forførende":2,"forført":-1,"forgabelse":4,"forgifte":-2,"forgiftede":-2,"forgiftet":-2,"forgreb":-2,"forgribe":-2,"forgriber":-2,"forgæves":-2,"forhadt":-3,"forhaste":-2,"forhastede":-2,"forhastet":-2,"forhindre":-1,"forhindrer":-1,"forhindringer":-2,"forhørt":-2,"forhåbentlig":2,"forkast":-2,"forkaste":-2,"forkastede":-2,"forkastelig":-3,"forkastelige":-3,"forkasteligt":-3,"forkaster":-2,"forkastet":-2,"forkert":-2,"forkerte":-2,"forklejne":-2,"forklejnet":-2,"forklæder":-1,"forklædt":-1,"forknyt":-2,"forknytte":-2,"forkrampede":-2,"forkæle":2,"forkælet":-1,"forlade":-1,"forlader":-2,"forladte":-2,"forlegenhed":-2,"forlige":2,"forlystelser":3,"forlænge":1,"formane":-2,"formanede":-2,"formilde":2,"formilder":2,"formildet":2,"fornærme":-2,"fornærmelser":-2,"fornærmende":-2,"fornærmet":-2,"fornærmethed":-2,"fornøjelse":3,"fornøjelsen":3,"fornøjelser":3,"fornøjelserne":3,"forpint":-2,"forpinte":-3,"forpligte":1,"forplumret":-1,"forpulede":-4,"forpulet":-4,"forpurre":-2,"forpurret":-2,"forringelse":-2,"forringelsen":-2,"forringelser":-2,"forringelserne":-2,"forræderi":-3,"forræderier":-3,"forræderierne":-3,"forræderiet":-3,"forræderisk":-3,"forræderiske":-3,"forråde":-3,"forrådt":-3,"forrådte":-3,"forseelse":-2,"forseelsen":-2,"forseelser":-2,"forseelserne":-2,"forsigtige":-1,"forsigtigt":2,"forsikrede":1,"forsikrer":1,"forsikret":1,"forsikring":1,"forsimple":-2,"forsimplede":-2,"forsinke":-1,"forsinket":-1,"forskelsbehandle":-2,"forskelsbehandler":-2,"forskelsbehandling":-2,"forskelsbehandlingen":-2,"forskelsbehandlingens":-2,"forskrækkelse":-2,"forskrækket":-2,"forskræmt":-2,"forskræmte":-2,"forskønne":3,"forstenede":-2,"forstyrre":-2,"forstyrrende":-2,"forstyrrer":-2,"forstyrret":-2,"forsvandt":-1,"forsvarede":2,"forsvarsløse":-2,"forsvinde":-1,"forsvinder":-1,"forsømme":-2,"forsømmelse":-2,"forsømmer":-2,"forsømt":-2,"forsømte":-2,"fortjent":1,"fortryde":-2,"fortryllede":2,"fortræd":-1,"fortrøstning":2,"fortrøstningsfuld":2,"fortrøstningsfuldt":2,"fortvivlede":-3,"fortvivlelse":-3,"fortvivler":-3,"fortørnet":-2,"forudindtaget":-2,"forulempe":-2,"forulempes":-2,"forunderlige":3,"forundret":-2,"forurener":-2,"forureneren":-2,"forurenerne":-2,"forurenet":-2,"forurening":-2,"forureningen":-2,"forurettede":-2,"forurettet":-2,"foruroligende":-2,"foruroliget":-2,"forvaring":-2,"forvirre":-2,"forvirrende":-2,"forvirret":-2,"forvirring":-2,"forvise":-1,"forvridende":-2,"forvrænget":-2,"forværre":-2,"forværrer":-2,"forværres":-2,"forværret":-2,"forværring":-2,"forældede":-2,"fosterskade":-2,"fosterskaden":-2,"fosterskader":-2,"frarøver":-2,"fratræde":-1,"fratræder":-1,"fratrådt":-1,"fraværende":-1,"fred":2,"fredelig":2,"fredeligt":2,"freden":2,"fredfyldte":2,"frejdig":3,"frejdigt":3,"fremdrift":2,"fremhæve":2,"fremme":1,"fremmedfjendsk":-2,"fremmedfjendske":-2,"fremmedgørelse":-2,"fremmedhad":-2,"fremmedhadet":-2,"fremmer":1,"fremprovokere":-1,"fremragende":4,"fremskridt":2,"fremskridtene":2,"fremskridtsvenlig":2,"fremtrædende":2,"fri":1,"frifundet":2,"frigid":-3,"frihed":2,"frikende":2,"frikender":2,"frikendt":2,"frirum":2,"frisk":1,"fritage":2,"fritager":2,"fritaget":-1,"frivillig":1,"frivilligt":1,"frustration":-2,"frustrationer":-2,"frustrationerne":-2,"frustrere":-2,"frustrerede":-2,"frustrerende":-2,"frustrerer":-2,"fryd":4,"fryde":4,"frydede":4,"frygt":-2,"frygtede":-2,"frygtelig":-3,"frygtelige":-3,"frygten":-2,"frygter":-2,"frygtet":-2,"frygtindgydende":-2,"frygtløs":2,"frygtløst":2,"frygtsom":-2,"frygtsomme":-2,"frygtsomt":-2,"fryse":-2,"fryser":-2,"fryste":-2,"ftw":3,"fuck":-4,"fuldender":2,"fuldføre":1,"fuldfører":1,"fuldføres":1,"fuldført":1,"fungerer ikke":-3,"funkler":3,"funny":4,"fy":-2,"fy-ord":-2,"fyre":-2,"fyrede":-2,"fyrer":-2,"fyret":-2,"fyring":-2,"fælde":-1,"fængsel":-2,"fængslet":-2,"følelse":1,"følelsesløs":-1,"gal":-3,"galant":3,"gale":-3,"galeanstalt":-2,"galeanstalten":-2,"galninge":-3,"galskab":-3,"galt":-3,"garantere":1,"garanterede":1,"garanterer":1,"garanteret":1,"garanti":1,"gave":2,"gavmild":2,"gavmilde":2,"gavmildt":2,"gavn":2,"gavne":2,"gavnet":2,"genere":-2,"generer":-2,"generet":-2,"genert":-1,"generøs":2,"generøse":2,"generøst":2,"genial":3,"genialt":3,"gennembrud":3,"gennembrudene":3,"gennembrudet":3,"gennemført":2,"genoplive":2,"genopliver":2,"genoprette":1,"genskaber":1,"genudsætning":-1,"gerningsmand":-2,"gerningsmanden":-2,"gerningsmændene":-2,"gevinster":2,"gider":-2,"gift":-2,"giftstoffer":-2,"glad":3,"glade":3,"gladere":3,"glamourøse":3,"glans":3,"glemme":-1,"glemsom":-2,"glemt":-1,"glæde":3,"glædelig":3,"glædeligt":3,"glæden":3,"glæder":3,"glædesløst":-2,"glødende":2,"gnist":1,"gnistre":3,"god":3,"godhed":3,"godkende":2,"godkendelse":2,"godkender":2,"godkendt":2,"godt":3,"godtage":2,"godtager":2,"godtaget":2,"godtgjorde":2,"godtgøre":2,"godtog":2,"godtroende":-2,"godtroenhed":-2,"grand":3,"grav":-2,"greenwash":-3,"greenwasher":-3,"greenwashers":-3,"greenwashing":-3,"grim":-3,"grimme":-3,"grimmere":-3,"grimmest":-3,"grimmeste":-3,"grine":1,"griner":1,"griseri":-2,"groft":-1,"grotesk":-3,"grov":-1,"grovere":-1,"grovest":-1,"gru":-3,"grusomhed":-3,"grusomheden":-3,"grusomheder":-3,"grusomhederne":-3,"grusomme":-3,"græde":-2,"grædende":-2,"grænser":-1,"grå":-1,"grådige":-2,"grådighed":-3,"gusten":-2,"gylle":-1,"gys":-2,"gysende":-2,"gyst":-2,"gæld":-2,"gæstfri":2,"gæstfrihed":2,"gæstfriheden":2,"gør ondt":-2,"gå-påmod":2,"gået i stå":-2,"gåpåmod":2,"gåpåmodet":2,"ha":2,"hacket":-1,"hade":-3,"hadede":-3,"hadefuld":-2,"hadefulde":-2,"hadefuldt":-2,"hader":-3,"hadet":-3,"hagler ned":-2,"haha":3,"hahaha":3,"hahahah":3,"halsbetændelse":-2,"halt":-2,"halte":-2,"haltede":-2,"halter":-2,"halvkvalt":-1,"halvpinlig":-2,"halvpinligt":-2,"handlekraft":2,"handlekraften":2,"hard":-1,"harme":-3,"hasarderet":-2,"haters":-3,"heaven":2,"hektisk":-1,"hektiske":-1,"held":3,"heldige":3,"heldigere":3,"heldigt":3,"heldigvis":3,"helliget":3,"helst":1,"heltemodig":3,"helvede":-4,"helvedet":-4,"hengiven":3,"hengivenhed":3,"hengivenheden":3,"hengivent":3,"henrette":-2,"henrettede":-2,"henrettelse":-2,"henrettelsen":-2,"henrettelser":-2,"henrettelserne":-2,"henretter":-2,"henrettet":-2,"henrykke":3,"henrykkelse":2,"henrykt":3,"hensynsløs":-2,"hepper":2,"herlig":3,"herlige":3,"herlighed":2,"herligt":3,"hid":-1,"hidse":-2,"hidsig":-2,"hidsige":-2,"hidsigt":-2,"hilse":1,"hilsen":1,"hilsner":2,"hilste":2,"himmelhenrykt":4,"himmelske":4,"hindring":-2,"hit":1,"hjalp":2,"hjemmerøveri":-2,"hjemsøge":-1,"hjemsøger":-1,"hjemsøgte":-1,"hjemve":-2,"hjernedød":-2,"hjernedødt":-2,"hjernevask":-3,"hjernevaskede":-3,"hjernevasket":-3,"hjertelig":3,"hjertelighed":3,"hjerteskærende":-3,"hjertevarmende":3,"hjulpet":2,"hjælp":2,"hjælpe":2,"hjælpeløs":-2,"hjælper":2,"hooligan":-2,"hooliganisme":-2,"hooligans":-2,"hore":-4,"hormonlidelse":-2,"hormonlidelsen":-2,"hormonlidelser":-2,"hormonlidelserne":-2,"horribel":-3,"hovedpine":-2,"hovedpinen":-2,"hovedrystende":-2,"hoverende":-2,"hulkende":-2,"humor":2,"humoristisk":2,"humørfyldt":3,"humørsvingning":-2,"humørsvingningen":-2,"humørsvingninger":-2,"humørsvingningerne":-2,"hurra":5,"hurtig":2,"hurtigere":2,"hurtigst":2,"hurtigt":2,"hvidvaske":-2,"hvidvaskede":-2,"hvidvasket":-2,"hygge":2,"hykler":-3,"hyklere":-3,"hykleren":-3,"hyklerene":-3,"hyklerisk":-3,"hykleriske":-3,"hylde":2,"hyldede":3,"hylder":2,"hyldest":3,"hyldesten":3,"hyldet":3,"hysteri":-3,"hysterianfald":-3,"hysteriske":-3,"hæder":3,"hæderlig":3,"hædersbevisning":3,"hædersbevisningen":3,"hædret":3,"hæger":2,"hæmme":-1,"hæmmet":-2,"hængende":-2,"hærge":-2,"hærgede":-2,"hærger":-2,"hærget":-2,"hævn":-2,"hævnen":-2,"hævnens":-2,"hævner":-2,"hævnerne":-2,"hævngerrig":-2,"hævngerrige":-2,"høflig":2,"høflige":2,"høflighed":2,"høfligheden":2,"højligt":2,"højrøstet":-1,"højtidelig":-1,"hørm":-2,"hørme":-2,"håb":2,"håbe":2,"håbede":1,"håbefuld":2,"håbefulde":2,"håbefuldt":2,"håber":2,"håbløs":-2,"håbløse":-2,"håbløshed":-2,"håbløst":-2,"hån":-2,"håne":-2,"hånede":-2,"hånet":-2,"hånlig":-2,"hårdeste":-2,"hårdføre":2,"hårdtarbejdende":2,"idiot":-3,"idioten":-3,"idiotens":-3,"idioter":-3,"idioterne":-3,"idioters":-3,"idiotisk":-3,"idiotiske":-3,"idømt":-2,"idømte":-2,"ignorere":-1,"ignorerede":-1,"ignorerer":-1,"ignoreret":-2,"ikke god":-2,"ikke sjovt":-3,"ikke-forsikrede":-2,"ikke-forsikret":-2,"ikke-godkendt":-2,"ikke-godkendte":-2,"ildevarslende":-3,"immobiliseret":-1,"imod":-1,"imponere":3,"imponerende":3,"imponerer":3,"imponeret":3,"impotent":-2,"inderlig":2,"inderligt":2,"indflydelse":2,"indflydelsesrig":2,"indflydelsesrige":2,"indignation":-2,"indignationen":-2,"indigneret":-2,"indoktrinere":-2,"indoktrinerer":-2,"indoktrineret":-2,"indrømme":-1,"indrømmer":-1,"indrømmet":-1,"indviklede":-1,"ineffektiv":-2,"ineffektivt":-2,"inficerede":-2,"inficeret":-2,"influenza":-2,"initiativrig":1,"injurierende":-2,"inkompetence":-2,"inkompetencen":-2,"inkompetent":-2,"inkompetente":-2,"inkonsekvens":-2,"inkonsekvent":-2,"inkvisition":-2,"innovation":1,"innovativ":2,"innovative":2,"innovativt":2,"innovere":1,"innoverer":1,"inspiration":2,"inspirere":2,"inspirerende":3,"inspirerer":2,"inspireret":2,"intakt":2,"integritet":2,"intelligent":2,"intelligente":2,"intens":1,"intenst":1,"interessant":2,"interessante":2,"interesse":1,"interessekonflikt":-2,"interessekonflikten":-2,"interessekonflikter":-2,"interessekonflikterne":-3,"interesser":1,"interesserede":2,"intimidere":-2,"intimiderer":-2,"intimideret":-2,"intimidering":-2,"intolerance":-2,"intolerancen":-2,"intolerancens":-2,"intolerant":-2,"intolerante":-2,"intriger":1,"invitere":1,"inviterede":1,"inviteret":1,"ironi":-1,"ironisk":-1,"irrationel":-2,"irrelevant":-2,"irrelevante":-2,"irreversibel":-1,"irritabel":-2,"irritabilitet":-2,"irritable":-2,"irritere":-2,"irriterende":-2,"irriterer":-2,"irriteret":-2,"islamofob":-2,"islamofobi":-2,"isolerede":-1,"ivrig":2,"ja":1,"jaloux":-2,"jammerlig":-3,"jammerlige":-3,"jammerligt":-3,"jobtab":-2,"joke":2,"jokke":-2,"jokkede":-2,"jokker":-2,"jokket":-2,"jovial":2,"jublede":3,"jublende":3,"jubler":3,"juvel":1,"juveler":1,"kamp":-1,"kampe":-1,"kantet":-2,"kaos":-2,"kaotisk":-2,"kaotiske":-2,"kapret":-2,"kassere":-1,"kasserer":-2,"kasseres":-2,"katastrofal":-4,"katastrofale":-3,"katastrofe":-2,"katastrofer":-2,"katastroferisici":-3,"ked":-2,"kedelig":-2,"kedelige":-3,"kedeligt":-3,"keder":-2,"kedsomhed":-3,"kedsommelig":-3,"kedsommeligt":-3,"klage":-2,"klagede":-2,"klagen":-2,"klager":-2,"klam":-3,"klamme":-3,"klamt":-3,"klandret":-2,"klappe":2,"klappede":2,"klapper":2,"klar":1,"klarhed":2,"klart":1,"klasseforræder":-3,"klovn":-1,"klynk":-2,"kløende":-2,"knappe":-2,"knarvorn":-2,"kneblet":-2,"knubs":-2,"knus":2,"knuse":-1,"knuser":-1,"knusning":-1,"knust":-2,"kollapse":-2,"kollapsede":-2,"kollapser":-2,"kollidere":-1,"kolliderede":-1,"kolliderer":-1,"kollision":-2,"kollisioner":-2,"komedie":1,"komfortable":2,"kompetent":2,"kompliment":2,"komplimenter":2,"konfektionerede":-1,"konflikt":-2,"konflikter":-2,"konfliktfyldt":-2,"konfrontatorisk":-2,"konfrontatoriske":-2,"konkurrencedygtig":2,"konkurrenceudsatte":-2,"konkurs":-3,"konkurser":-3,"kontrovers":-2,"kontroversen":-2,"kontroverser":-2,"kontroverserne":-2,"kontroversiel":-2,"kontroversielle":-2,"kontroversielt":-2,"korrekt":2,"korrekte":2,"korrupt":-2,"korrupte":-2,"korruptes":-2,"korruption":-2,"korruptionen":-2,"kortsigtet":-2,"kortsynethed":-2,"kraftedme":-5,"kraftedmig":-5,"kraftfuld":2,"krampe":-1,"krav":-1,"krig":-2,"krigsførelse":-2,"kriminalitet":-3,"kriminaliteten":-3,"kriminalretsag":-3,"kriminelle":-3,"krise":-3,"krisen":-3,"kriser":-3,"kriserne":-3,"kritik":-2,"kritiker":-2,"kritikere":-2,"kritikerne":-2,"kritikken":-2,"kritisabel":-2,"kritisabelt":-2,"kritisable":-2,"kritisere":-2,"kritiserede":-2,"kritiseredes":-2,"kritiserende":-2,"kritiserer":-2,"kritiseres":-2,"kritiseret":-2,"kræft":-1,"krænke":-2,"krænkelig":-2,"krænkelse":-2,"krænkelsen":-2,"krænkelser":-2,"krænkelserne":-2,"krænker":-2,"krænket":-2,"krævede":-1,"krævende":-1,"kujon":-2,"kulegraves":-2,"kunne lide":2,"kvalme":-3,"kvalmen":-3,"kvalt":-2,"kvalte":-2,"kvælning":-2,"kvæste":-2,"kvæstede":-2,"kvæstende":-2,"kvæstet":-2,"kyniker":-2,"kynisk":-2,"kynisme":-2,"kæmpe":-1,"kæmpede":-2,"kæmper":-2,"kæphøj":-2,"kær":2,"kære":2,"kærest":2,"kæreste":2,"kærkommen":2,"kærkomne":2,"kærlig":3,"kærlige":3,"kærlighed":3,"kærligst":3,"kærligste":3,"kærligt":3,"kølighed":-1,"lancere":1,"lancerede":1,"lanceret":1,"landsbytosse":-3,"landsbytossen":-3,"landsbytosser":-3,"landsforræder":-3,"landsforræderi":-3,"landsforræderiet":-3,"landsforræderisk":-3,"landsforræderiske":-3,"latterlig":-2,"latterlige":-2,"latterligt":-2,"lattervækkende":2,"lavest":-1,"leflen":-2,"lefler":-2,"legende":2,"lemfældig":-2,"lemfældigt":-2,"let":1,"lette":2,"lettelse":2,"lettet":2,"levebrødspolitiker":-3,"levebrødspolitikere":-3,"levebrødspolitikeren":-3,"levebrødspolitikerne":-3,"levende":2,"lide":1,"lidelse":-2,"lidelsen":-2,"lidelser":-2,"lidelserne":-2,"lidenskabelig":2,"lider":-2,"ligeglad":-2,"ligeglade":-2,"ligegyldig":-2,"ligegyldighed":-2,"ligegyldigt":-2,"ligevægt":2,"ligevægten":2,"lindre":1,"lindrer":1,"livlig":2,"livligt":2,"livslede":-3,"livsmod":2,"livstruende":-2,"livsvigtig":1,"lmao":2,"lmfao":2,"lo":1,"lobby":-2,"lobbyvirksomhed":-2,"lol":3,"loom":-1,"lort":-4,"lorte":-4,"lortehoved":-4,"lortet":-4,"losseplads":-1,"lossepladsen":-1,"lossepladser":-1,"lovende":2,"lover":1,"lovet":1,"lovlig":1,"lovligt":1,"lovprisning":3,"lovprisningen":3,"lovprisninger":3,"lovprisningerne":3,"loyal":3,"loyale":3,"loyalitet":3,"loyalt":3,"lugter":-1,"lukning":-1,"lukninger":-1,"lukrativ":3,"lukrative":3,"lukrativt":3,"luksus":2,"lunefuld":1,"lure":-1,"lurer":-1,"luskede":-1,"lusket":-2,"lydhør":2,"lykke":3,"lykkedes":3,"lykkelig":3,"lykkelige":3,"lykkeligt":3,"lykken":3,"lykkens":3,"lykkes":3,"lyksalighed":3,"lykønske":2,"lykønskede":2,"lykønsker":2,"lykønskning":2,"lyse":1,"lyseste":2,"lysstyrke":1,"lyve":3,"lyver":3,"lækage":-1,"lækker":3,"lækkert":3,"lækket":-1,"lækre":3,"lærerig":2,"lærerigt":2,"løfte":1,"løftebrud":-2,"løftebrudet":-2,"løgn":-3,"løgne":-3,"løgner":-3,"løgnere":-3,"lønforhøjelse":2,"løse":1,"løser":1,"løsning":1,"løsninger":1,"løsrevet":-1,"løst":1,"magtesløs":-2,"makværk":-3,"makværker":-3,"makværket":-3,"maleriske":2,"malplaceret":-2,"mandschauvinisme":-2,"mandschauvinismen":-2,"mandschauvinist":-2,"mandschauvinister":-2,"mangel":-2,"mangelvare":-2,"manglen":-2,"manglende evne":-2,"mangler":-2,"manipulation":-1,"manipulere":-1,"manipuleret":-1,"medalje":3,"medfølende":2,"medieliderlig":-3,"medieliderlige":-3,"meditative":1,"medlidenhed":-2,"medløbere":-2,"medynk":2,"melankoli":-2,"mened":-3,"meningsfisse":-5,"meningsfissen":-5,"meningsfuld":2,"meningsfulde":2,"meningsfuldt":2,"meningsløs":-2,"meningsløse":-2,"meningsløst":-2,"menneskefjendsk":-3,"menneskefjendske":-3,"menneskelig":2,"menneskelige":2,"menneskeligt":2,"mest beskidte":-2,"mesterværk":4,"mesterværker":4,"metodisk":2,"middelmådig":-3,"middelmådighed":-3,"middelmådigt":-3,"midtvejskrise":-2,"midtvejskrisen":-2,"midtvejskrisens":-2,"midtvejskriser":-2,"midtvejskriserne":-2,"mild":2,"mildne":1,"miljøproblem":-2,"mindeværdig":3,"mindeværdige":3,"mindeværdigt":3,"mirakel":4,"mirakuløst":4,"misbrug":-3,"misbrugene":-3,"misbruget":-3,"misbrugt":-3,"misbrugte":-3,"misdannelse":-2,"misdannelsen":-2,"misdannelser":-2,"misdannelserne":-2,"misforstå":-2,"misforståelse":-2,"misforstået":-2,"misforstår":-2,"misfortolket":-2,"mishandle":-3,"mishandlede":-3,"mishandledes":-3,"mishandles":-3,"mishandlet":-3,"misinformation":-2,"misinformeret":-2,"miskmask":-3,"miskreditere":-2,"miskrediterede":-2,"miskrediteres":-2,"miskrediteret":-2,"miskundhed":2,"miskundheden":2,"miskundheder":2,"miskundheders":2,"miskundsom":2,"miskundsomme":2,"mislykkedes":-2,"mislykkes":-2,"mismod":-3,"mismodig":-3,"mismodige":-3,"miss":-2,"misse":-2,"misset":-2,"mistanke":-1,"miste":-2,"mistede":-2,"mister":-2,"mistet":-2,"mistillid":-3,"mistrives":-2,"mistroisk":-3,"mistroiske":-3,"mistænkelig":-2,"mistænkelige":-2,"mistænkte":-1,"misunde":-1,"misundelig":-2,"misundeligt":-2,"misundelse":-2,"misundelsen":-2,"mobbe":-2,"mobbede":-2,"mobbet":-2,"mobning":-2,"mobningen":-2,"modarbejde":-2,"modarbejdede":-2,"modarbejdelse":-2,"modarbejder":-2,"modbydelig":-3,"modbydelige":-3,"modbydeligt":-3,"moden":2,"modent":2,"modfalden":-2,"modfaldent":-2,"modfaldne":-2,"modig":2,"modige":2,"modigt":2,"modløs":-2,"modløst":-2,"modne":2,"modstander":-2,"modstandere":-2,"modstanderen":-2,"modstridende":-2,"modvilje":-2,"modviljen":-2,"mongering":-2,"monopolisere":-2,"monopoliserer":-2,"monopoliseret":-2,"mord":-3,"morder":-3,"morderiske":-3,"mordet":-3,"morede":3,"morskab":3,"motivation":1,"motivere":1,"motiverede":2,"motiverende":2,"mousserende":3,"mukkede":-2,"mukker":-2,"mulighed":2,"muligheder":2,"munter":2,"munterhed":2,"muntre":2,"muslimlort":-4,"mut":-2,"myndighed":1,"myrder":-3,"myte":-1,"mærkeligt":-1,"mødt":1,"møg":-2,"møgfisse":-5,"møgkælling":-4,"møgluder":-5,"møgso":-5,"møgspand":-2,"mørke":-1,"mørkeste":-2,"n00b":-2,"naiv":-2,"naive":-2,"naivt":-2,"naragtig":-3,"naragtigt":-3,"narcissisme":-2,"narcissistisk":-2,"narcissistiske":-2,"narre":-2,"narres":-2,"narret":-2,"nasse":-2,"nassede":-2,"nasser":-2,"nationalistisk":-1,"nationalistiske":-1,"naturlig":1,"naturligt":1,"nedbrud":-2,"nedbrudt":-2,"nedbrudte":-2,"nedbryde":-2,"nedbryder":-2,"nederen":-2,"nedgjorde":-2,"nedgjort":-2,"nedgør":-2,"nedgøre":-2,"nedkøling":-1,"nedlægge":-1,"nedlægger":-1,"nedlægges":-1,"nedskrive":-1,"nedskæring":-2,"nedskæringen":-2,"nedskæringer":-2,"nedskæringerne":-2,"nedslående":-2,"nedslået":-2,"nedsættende":-2,"nedtur":-3,"nedvurderer":-2,"nedværdige":-2,"nedværdigende":-2,"negativ":-2,"negative":-2,"negativitet":-2,"negativt":-2,"nej":-1,"nerver":-1,"nervøs":-2,"nervøse":-2,"nervøst":-2,"nidkær":2,"nobel":2,"nomineret":1,"nonsens":-2,"noob":-2,"nyde":2,"nydelse":3,"nyder":2,"nysgerrig":2,"nysgerrige":2,"nytten":2,"nyttig":2,"nyttige":2,"nytænkning":2,"nægte":-2,"nægtede":-2,"nægtet":-2,"nærig":-2,"nøden":-2,"nødsituation":-2,"nødstedte":-2,"nødtvungen":-2,"nødtvungent":-2,"nøjeregnende":-1,"nå":1,"nåde":1,"nådig":3,"nåede op på":1,"når":1,"oase":1,"oasen":1,"oaser":1,"obligatorisk":-1,"obskøne":-2,"offer":-3,"offergørelse":-3,"offervilje":2,"offerviljen":2,"offerviljens":2,"offervillig":2,"offervillighed":2,"offervilligheden":2,"offervilligt":2,"offline":-1,"ofre":-2,"ombord":1,"omdiskuteret":-2,"omfattende":2,"omfavne":1,"omhu":2,"omhyggelig":2,"omkostning":-1,"omkostninger":-1,"omstridt":-2,"omstridte":-2,"omtanke":2,"omtanken":2,"ond":-2,"onde":-3,"ondskabsfulde":-3,"ondt":-2,"opbakning":2,"opbragt":-2,"opbrugt":-2,"opfylde":2,"opfylder":2,"opfyldt":2,"opgive":-2,"ophidse":3,"ophidset":3,"oplagt":2,"oplyse":2,"oplyser":2,"oplyst":2,"opmuntrende":2,"opmuntring":2,"opnåelige":1,"oprigtig":2,"oprigtighed":2,"oprigtigste":2,"oprigtigt":2,"oprør":-2,"oprørende":-2,"oprørsk":-2,"oprørt":-2,"opsagt":-1,"opsige":-2,"opslugt":1,"opstemt":3,"opstemthed":3,"opsøgende":2,"optaget":-1,"optimisme":2,"optimismen":2,"optimistisk":2,"optimistiske":2,"optjent":1,"optøjer":-2,"overbelastning":-1,"overbevise":1,"overbeviser":1,"overbevist":1,"overdrevne":-2,"overdrive":-2,"overdrivelser":-2,"overdriver":-2,"overdådig":3,"overdådige":3,"overdådigt":3,"overfakturering":-2,"overflødig":-2,"overflødige":-2,"overflødiggjorde":-2,"overflødiggjordt":-2,"overflødiggør":-2,"overflødiggøre":-2,"overflødigt":-2,"overforenkler":-2,"overforenkling":-2,"overlevede":2,"overlevende":2,"overpris":-2,"overraske":3,"overrasker":2,"overreagere":-2,"overreagerede":-2,"overreagerer":-2,"overreaktion":-2,"overser":-2,"overset":-2,"overstrømmende":4,"overtrædelse":-2,"overtrædelsen":-2,"overtrædelsens":-2,"overtrædelser":-2,"overtrædelserne":-2,"overtrådt":-2,"overvandt":2,"overvinde":2,"overvinder":2,"overvægt":-1,"overvægten":-1,"panik":-3,"panikken":-3,"paradis":3,"paradisisk":4,"paradisiske":4,"paradoks":-1,"paranoia":-2,"paranoid":-2,"paranoisk":-2,"parodi":-2,"partisk":-2,"partiskhed":-2,"partiskheden":-2,"passe":1,"passiv":-1,"passivitet":-2,"passivt":-1,"patetisk":-2,"pauseklovn":-2,"pauseklovnen":-2,"pengegrisk":-3,"pengegriske":-3,"perfekt":3,"perfektioneret":2,"perspektivløs":-2,"perspektivløse":-2,"perspektivløst":-2,"pessimisme":-2,"pessimistisk":-2,"pikeret":-2,"pikhoved":-4,"pikslikker":-5,"pinefuld":-3,"pinefulde":-3,"piner":-2,"pinlig":-2,"pinligt":-2,"pis":-4,"pisse":-4,"pissesur":-4,"pisset":-3,"plaget":-1,"pleje":1,"pokkers":-4,"politianmeldelse":-2,"politianmeldelsen":-2,"politianmeldelser":-2,"politianmeldelserne":-2,"politianmeldet":-2,"politikerliderlig":-3,"politikerliderlige":-3,"populær":3,"populære":3,"populært":3,"positiv":2,"positive":2,"positivt":2,"pragtfulde":3,"pralende":-2,"presserende":-1,"presset":-2,"prisværdig":3,"prisværdige":3,"prisværdigt":3,"privilegeret":2,"proaktiv":2,"problem":-2,"problematisk":-2,"problematiske":-2,"problemer":-2,"problemerne":-2,"propaganda":-2,"protest":-2,"protesten":-2,"protester":-2,"protestere":-2,"protesterende":-2,"protesterer":-2,"protesteret":-2,"protestoptøjer":-2,"provokere":-2,"provokerende":-2,"provokerer":-2,"provokeres":-2,"provokeret":-2,"præcis":2,"præcise":2,"præcisere":2,"præciserede":2,"præciserer":2,"præciseres":2,"præciseret":2,"præcist":2,"præmie":2,"præmien":2,"præmier":2,"præmiere":2,"præmierede":2,"præmieret":2,"præmierne":2,"pseudovidenskab":-3,"pseudovidenskabeligt":-3,"publikumsucces":2,"publikumsuccessen":2,"publikumsuccesser":2,"publikumsuccesserne":2,"pulserende":3,"pædofili":-3,"pæn":2,"pæne":2,"pænt":2,"pøbel":-2,"pøblen":-2,"på afveje":-2,"pålagde":-1,"pålagt":-1,"pålægge":-1,"pålægger":-1,"pålægges":-1,"påskøn":2,"påskønne":2,"påskønnelse":2,"påskønner":2,"påtegne":2,"påvirket":-1,"rablerier":-3,"racisme":-3,"racismen":-3,"racismens":-3,"racister":-3,"racisterne":-3,"racistisk":-3,"racistiske":-3,"radigale":-3,"rager":-2,"raget til sig":-3,"ramaskrig":-2,"ramaskriget":-2,"ramt":-2,"rar":2,"rase":-2,"rasende":-3,"raser":-2,"raseri":-2,"rastløs":-2,"ratificeret":2,"ravage":-2,"reddede":2,"redder":2,"rednings":2,"regnfuld":-1,"ren":2,"renere":2,"resolut":2,"respekt":2,"respekteret":2,"respektfuld":2,"respektfulde":2,"respektfuldt":2,"respektløs":-2,"respektløshed":-2,"respektløst":-2,"restaureret":1,"restriktiv":-2,"restriktive":-2,"restriktivt":-2,"retarderet":-2,"retfærdig":2,"retfærdige":2,"retfærdiggjort":2,"retfærdiggør":2,"retfærdiggøre":2,"retfærdighed":2,"retfærdigt":2,"rethaverisk":-2,"retlige":1,"retsforfølge":-1,"retsforfølger":-1,"retsforfølges":-2,"retsforfølgning":-1,"retssag":-2,"retssager":-2,"returkommission":-3,"returkommissionen":-3,"revet":-2,"revolutionerende":2,"revser":-3,"revset":-3,"rig":-1,"rigdom":3,"rige":2,"rigtige retning":3,"ringere":-2,"risici":-2,"risikere":-2,"risikerede":-2,"risikerer":-2,"risikeret":-2,"risiko":-2,"risikomoment":-2,"risikomomenter":-2,"robust":2,"rod":-2,"rodet":-2,"rofl":4,"roflcopter":4,"roflmao":4,"rolig":2,"rolige":2,"roligere":2,"roligst":2,"roligt":2,"romance":2,"ros":3,"rose":2,"rosende":3,"roser":3,"roste":3,"rotfl":4,"rotflmfao":4,"rotflol":4,"rugende":-2,"ruin":-2,"ruiner":-2,"ruinere":-2,"ruineret":-2,"ry":1,"rydder":1,"ryddet":1,"rysten":-2,"rystende":-2,"rædselsslagne":-3,"rædselsvækkende":-3,"røv":-4,"røve":-3,"røvede":-3,"røver":-2,"røverkøb":2,"røvhul":-4,"røvhuller":-4,"røvhullet":-3,"røvligeglad":-4,"råb":-1,"råbte":-1,"rådden":-3,"råddent":-3,"rådvild":-2,"rådvildt":-2,"sabotage":-2,"sabotere":-2,"saboterede":-2,"saboterer":-2,"saboteret":-2,"saglig":2,"sagligt":2,"sagsøge":-2,"sagsøger":-2,"sagsøgt":-2,"salig":3,"samhørrighed":2,"sammenbrud":-2,"sammenbrudet":-2,"sammenhold":2,"sammenholdet":2,"sammenstød":-2,"sammensværgelse":-3,"samtykke":2,"samtykker":2,"samvittighedsfuld":2,"samvittighedsfuldt":2,"samvittighedsløs":-2,"samvittighedsløst":-2,"sand":1,"sarkastisk":-2,"sarkastiske":-2,"satan":-3,"satans":-3,"sateme":-3,"satme":-3,"savn":-2,"savne":-2,"savnet":-2,"selvbevidst":2,"selvforherligelse":-2,"selviskhed":-3,"selvmodsigende":-2,"selvmord":-2,"selvmordstanker":-2,"selvtilfredse":-2,"selvynkende":-2,"sensationel":3,"sensationelle":3,"sensationelt":3,"seriøs":2,"seværdigheder":1,"sexisme":-2,"sexismen":-2,"sexistisk":-2,"sexistiske":-2,"sexmisbrug":-3,"sexmisbruget":-3,"sexmishandling":-3,"sexmishandlingen":-3,"sexy":3,"shit":-4,"signifikant":1,"sikker":2,"sikkerhed":1,"sikre":1,"sikrer":2,"sikret":2,"sikring":1,"sindssyg":-2,"sindssyge":-2,"sindssygt":-2,"sinke":-2,"sjoske":-1,"sjosken":-1,"sjov":3,"sjovere":4,"sjovest":4,"sjovt":3,"sjuske":-3,"sjuskede":-3,"sjusker":-3,"sjusket":-3,"skade":-2,"skadefro":2,"skadefryd":2,"skadelig":-2,"skadeligt":-2,"skaden":-2,"skader":-3,"skaderne":-3,"skadet":-2,"skam":-2,"skamfuld":-2,"skamfulde":-2,"skammelige":-2,"skandale":-3,"skandalen":-3,"skandaler":-3,"skandaleramt":-3,"skandaleramte":-3,"skandalerne":-3,"skandaløs":-3,"skandaløse":-3,"skandaløst":-3,"skatte":2,"skattede":2,"sked":-2,"skelsættende":2,"skepsis":-2,"skeptiker":-2,"skeptikere":-2,"skeptisk":-2,"skide":-3,"skidebange":-2,"skider":-3,"skidt":-2,"skindemokrati":-2,"skingre":-2,"skingrende":-2,"skjule":-1,"skoletræt":-2,"skoletrætte":-2,"skoop":3,"skoser":-2,"skreg":-2,"skrid":-2,"skrig":-2,"skrige":-2,"skrigende":-2,"skrækslagen":-3,"skrækslagne":-3,"skræmme":-2,"skræmmende":-2,"skræmt":-2,"skuddrab":-3,"skuddrabene":-3,"skuffe":-2,"skuffelse":-2,"skuffelsen":-2,"skuffelser":-2,"skuffende":-2,"skuffer":-2,"skuffet":-2,"skyde":-1,"skydeskive":-2,"skydeskiven":-2,"skyld":-2,"skylden":-2,"skyldige":-3,"skæbnesvanger":-2,"skælde":-2,"skælder":-2,"skældte":-2,"skælven":-2,"skælvende":-2,"skændsel":-2,"skødesløse":-2,"skødesløst":-2,"skønhed":3,"skønheden":3,"skønheder":3,"skør":-2,"skøreste":-2,"skørt":-2,"slagskygge":-2,"slagskyggen":-2,"slave":-2,"slavebinder":-2,"slaver":-2,"slaveri":-3,"slem":-2,"slemme":-2,"slidte":-1,"slog":-1,"slukøret":-2,"slæber":-1,"slæbte":-1,"slørede":-2,"sløv":-2,"sløvhed":-2,"slå":-1,"slået":-2,"smagsdommere":-2,"smart":1,"smartere":2,"smarteste":2,"smerte":-2,"smerten":-2,"smertende":-2,"smertens":-2,"smil":2,"smile":2,"smilede":2,"smilende":2,"smiler":2,"smitsom":-2,"smitte":-2,"smittede":-2,"smitten":-2,"smitter":-2,"smittet":-2,"smog":-2,"smuk":3,"smukke":3,"smukkere":3,"smukkest":3,"smukkeste":3,"smukt":3,"smuldrede":-1,"snavs":-2,"snavset":-2,"snoksov":-2,"snoksover":-2,"snoksovet":-2,"snyde":-3,"snyder":-3,"snydere":-3,"snydt":-3,"so":-3,"sofistikeret":2,"solid":2,"solidaritet":2,"solskin":2,"son-of-a-bitch":-5,"sorg":-2,"sorgen":-2,"sorger":-2,"sorgfuld":-2,"sorgfulde":-3,"spage":-2,"spam":-2,"spammer":-3,"spammere":-3,"spamming":-2,"spar":2,"sparet":2,"spekulant":-2,"spekulativ":-2,"spekulativt":-2,"spilder":-2,"spildt":-2,"spildte":-2,"spritny":2,"spritnye":2,"spritnyt":2,"spædbørnsdød":-2,"spændende":3,"spændt":2,"spøgefuld":2,"spørgsmålstegn":-1,"stabil":2,"stabile":2,"stabilt":2,"stak":-1,"standhaftige":2,"statsdiktatur":-3,"steg":1,"stereotype":-2,"stikke":-1,"stiksår":-2,"stimulere":1,"stimulerer":1,"stimuleret":1,"stjæle":-2,"stjæler":-2,"stjålent":-2,"stjålet":-2,"stodder":-3,"stoler":2,"stolt":2,"stolte":2,"stoppe":-1,"stopper":-1,"stoppet":-1,"storhed":3,"storhedsvanvid":-3,"storhedsvanviddet":-3,"storslået":3,"storsnudede":-2,"storsnudet":-2,"straf":-2,"straffe":-2,"straffende":-2,"straffer":-2,"straffes":-2,"strafudmåling":-2,"strejke":-1,"strejkende":-2,"strejker":-1,"streng":3,"strengt":3,"stress":-2,"stressfaktorer":-2,"strid":-2,"stride":-2,"stridende":-1,"strider":-2,"stridig":-2,"stridighed":-2,"stridigheden":-2,"stridighedens":-2,"stridigt":-2,"strålende":2,"stupid":-3,"stupidt":-3,"styrke":2,"styrkelse":2,"styrker":2,"styrket":2,"stædig":-2,"stærk":2,"stærkere":2,"stærkeste":2,"stærkt":2,"stød":-2,"stødte":-2,"støjende":-1,"støn":-2,"stønnede":-2,"størst":3,"støtte":2,"støtten":2,"støttende":2,"støtter":2,"succes":2,"succesen":2,"successen":2,"suck":-3,"sucks":-3,"suk":-2,"sukke":-2,"sukkede":-2,"sult":-2,"sulte":-2,"sultende":-2,"sund":2,"super":3,"superb":5,"superbe":5,"superior":2,"supersmilende":2,"supporter":1,"sur":-2,"sure":-2,"surest":-2,"sureste":-2,"surt":-2,"suspendere":-1,"suspenderet":-1,"svag":-2,"svage":-2,"svagest":-2,"svageste":-2,"svaghed":-2,"svagheden":-2,"svig":-3,"svigagtig":-4,"svigte":-2,"svigtede":-2,"svigter":-2,"svigtet":-2,"svimmel":-2,"svimmelhed":-2,"svindel":-3,"svindlere":-4,"svær":-2,"sværere":-2,"sværest":-2,"sværeste":-2,"sværge":-2,"sværger":-2,"svært":-2,"syg":-2,"sygdom":-2,"sygdomme":-2,"sygdommen":-2,"sygdommene":-2,"sygdommenes":-2,"sygdommes":-2,"sygdoms":-2,"syge":-2,"sygeliggjorde":-2,"sygeliggjort":-2,"sygeliggør":-2,"sygeliggøre":-2,"sygeliggørelse":-2,"sygeliggørelsen":-2,"sygt":-2,"sympati":2,"sympatien":2,"sympatier":2,"sympatisk":2,"sympatiske":2,"syndebuk":-2,"syndebukke":-2,"syndebukken":-2,"syndebukkene":-2,"syndige":-3,"sød":2,"søde":2,"sødt":2,"sørgede":-2,"sørgelige":-3,"søvnløs":-2,"søvnløshed":-2,"søvnløst":-2,"sårbar":-2,"sårbarhed":-2,"sårbarheden":-2,"sårbart":-2,"sårede":-2,"tab":-3,"tabe":-2,"taber":-3,"tabt":-3,"tage fejl":-2,"tak":2,"takke":2,"takkede":2,"takker":2,"taknemmelig":3,"talent":2,"talenter":2,"talenterne":2,"talentet":2,"talentfuld":3,"talentfulde":3,"talentfuldt":3,"tandløs":-2,"tankeløs":-2,"tankevækkende":1,"tapperhed":3,"teamspirit":2,"terror":-3,"terrorisere":-3,"terroriserer":-3,"terroriseret":-3,"tidsnød":-2,"tilbad":3,"tilbageholde":-2,"tilbageholdelse":-2,"tilbageholdt":-2,"tilbagetog":-1,"tilbagetrækning":-3,"tilbede":3,"tilbeder":3,"tilbedt":3,"tildelt":3,"tilfreds":2,"tilfredse":2,"tilfredshed":2,"tilfredsstillelse":2,"tilgive":1,"tilgiver":2,"tilgivet":2,"tilhængere":1,"tillader":1,"tillid":2,"tillykke":2,"tilsidesætter":-2,"tilskud":1,"tilskynde":2,"tilskynder":2,"tilskyndes":2,"tilsløres":-1,"tilstrækkelig":1,"tilstrækkelige":1,"tilstrækkeligt":1,"tilsværte":-2,"tilsværtede":-2,"tilsværtes":-2,"tilsværtet":-2,"tiltrak":1,"tiltro":2,"tiltrække":1,"tiltrækkende":2,"tiltrækker":1,"tiltrængt":2,"tiltrængte":2,"titlen":1,"tolerance":2,"tolerancen":2,"tolerant":2,"tom":-1,"tomhed":-1,"top":2,"toppe":2,"toppen":2,"tornede":-2,"tortur":-4,"torturere":-4,"torturerer":-4,"tortureret":-4,"totalitarisme":-2,"totalitarismen":-2,"totalitære":-2,"tragedie":-2,"tragedien":-2,"tragisk":-2,"tragiske":-2,"traumatisk":-3,"traumatiske":-3,"traumer":-3,"trist":-2,"triste":-2,"triumf":4,"triumfen":4,"triumfer":4,"triumferende":4,"triumferne":4,"tro":1,"trodsig":-1,"trodsigt":-1,"trofast":3,"trofaste":3,"trofasthed":3,"true":-2,"truede":-2,"truende":-2,"truer":-2,"trues":-2,"truet":-2,"trusler":-2,"truslerne":-2,"trussel":-2,"tryg":2,"trygt":2,"træg":-2,"trække":-1,"trækkes":-1,"trælbinde":-2,"trængende":-2,"trængsler":-2,"træt":-2,"træthed":-2,"trætte":-2,"trættende":-2,"trøstende":2,"trøster":2,"trøstesløst":-2,"tugte":-3,"tumor":-2,"tungsind":-2,"turde":2,"tv-succes":2,"tv-successer":2,"tvangsauktion":-2,"tvangsauktionen":-2,"tvangsauktioner":-2,"tvangsauktionerne":-2,"tvist":-2,"tvister":-2,"tvivl":-1,"tvivle":-1,"tvivlede":-1,"tvivlet":-1,"tvivlsom":-2,"tvivlsomme":-2,"tvivlsomt":-1,"tvunget":-2,"tydelig":1,"tydelige":1,"tydeligt":1,"tæske":-2,"tæskede":-2,"tæsket":-2,"tæve":-2,"tæver":-2,"tøffelhelt":-2,"tøjkrise":-2,"tømmermænd":-2,"tømmermændene":-2,"tørre røv":-3,"tørre røven":-3,"tørrer røv":-3,"tørrer røven":-3,"tøve":-2,"tøvende":-2,"tåbe":-3,"tåbelig":-3,"tåber":-3,"tåberne":-3,"tålmod":2,"tålmodig":2,"tålmodigt":2,"tårer":-2,"uacceptabel":-2,"uacceptabelt":-2,"uafviklede":-1,"uanstændig":-2,"uanstændige":-2,"uanstændigt":-2,"uansvarlig":-2,"uansvarlige":-2,"uansvarligt":-2,"uarbejdsdygtig":-2,"uartig":-2,"ubalance":-1,"ubarmhjertig":-1,"ubegavede":-2,"ubegavet":-2,"ubehagelig":-2,"ubehagelige":-2,"ubehagelighed":-2,"ubehageligheder":-2,"ubehagelighederne":-2,"ubehageligt":-2,"ubekræftede":-1,"ubekymrede":2,"ubekymret":-2,"ubelejligt":-2,"uberegnelig":-2,"uberegnelige":-2,"ubeslutsom":-2,"ubeslutsomme":-1,"ubesvarede":-2,"ubetydelig":-2,"ubetænksom":-2,"ubrugelig":-2,"uddrive":-2,"udeblev":-1,"udebliver":-1,"udelukke":-1,"udelukkelse":-1,"udelukket":-2,"udemærket":2,"udfordringen":1,"udforskning":1,"udforskninger":1,"udholdenhed":2,"udmanøvreret":-2,"udnytte":-2,"udnytter":-2,"udnyttes":-2,"udnævnt":1,"udrette":2,"udretter":2,"udsat":-1,"udsatte":-2,"udsigtsløs":2,"udskyde":-1,"udskydelse":-1,"udskældt":-2,"udskældte":-2,"udslette":-2,"udslettet":-2,"udslæt":-2,"udsmid":-1,"udsultet":-2,"udsættelsesforretninger":-1,"udsætter":-1,"udvide":1,"udvise":-2,"udødelig":2,"udødelige":2,"udødeliggjorde":2,"udødeliggjort":2,"udødeliggøre":2,"uegennyttig":2,"uelsket":-2,"uelskværdig":-2,"uelskværdigt":-2,"uempatisk":-2,"uempatiske":-2,"uenighed":-2,"uenigheden":-2,"uenigheder":-2,"uenighederne":-2,"uetisk":-2,"uetiske":-2,"ufejlbarlig":3,"ufejlbarligt":3,"ufokuserede":-2,"uforfærdede":2,"uforfærdet":2,"uforglemmelig":3,"uforglemmelige":3,"uforglemmeligt":3,"uforgængelig":2,"uforgængelige":2,"uforknyt":-2,"uforknytte":-2,"uforsigtig":-2,"uforsigtige":-2,"uforsigtighed":-2,"uforsigtigt":-2,"ufrivillig":-2,"ufrivillige":-2,"ufrivilligt":-2,"ufuldkommen":-2,"ufølsom":-2,"ufølsomhed":-2,"ugudelige":-2,"ugunstig":-2,"ugunstige":-2,"ugunstigt":-2,"uheld":-2,"uhyggelig":-2,"uhyggelige":-2,"uhyggeligt":-2,"uimodståelig":3,"uimodståelige":3,"uimodståeligt":3,"uindbydende":-2,"uintelligent":-2,"uklar":-2,"uklare":-2,"uklart":-2,"ukrediteret":-1,"ukritisk":-2,"ukritiske":-2,"ulejlighed":-2,"ulempe":-2,"ulige":-1,"ulovlig":-3,"ulovlige":-3,"ulovligt":-3,"ulykke":-2,"ulykkelig":-2,"ulykkelige":-2,"ulykken":-2,"ulykker":-2,"ulækker":-3,"ulækkert":-3,"umenneskelig":-2,"umenneskelige":-2,"umenneskeliggjorde":-2,"umenneskeliggjort":-2,"umenneskeliggør":-2,"umenneskeliggøre":-2,"umenneskeligt":-2,"umorsom":-2,"umorsomme":-2,"umotiveret":-2,"umulig":-2,"umuligt":-2,"undergrave":-2,"undergravende":-2,"underholde":3,"underholdende":2,"underlige":-2,"undermennesker":-2,"underminere":-2,"underminerer":-2,"undermineret":-2,"underskud":-2,"understregede":-2,"understøtter":2,"understøttet":-2,"undertrykkende":-2,"undertrykt":-2,"undertrykte":-2,"undervurdere":-1,"undervurderer":-1,"undervurderet":-1,"undgå":-1,"undgår":-1,"undgås":-1,"undlade":-2,"undlader":-2,"undlod":-2,"undsagde":-2,"undsige":-2,"undsiger":-2,"undskyld":-1,"undskylde":-1,"undskylder":-1,"undskyldning":-1,"undskyldninger":-1,"undskyldte":-1,"undslippe":-1,"undslipper":-1,"undtagelsestilstand":-2,"undtagelsestilstanden":-2,"ungdommelig":2,"ungdommelige":2,"ungdommeligt":2,"unødvendig":-1,"unødvendige":-1,"unødvendigt":-1,"uopfyldt":-2,"uopfyldte":-2,"uoprettelig":-2,"uorden":-2,"uordenlig":-2,"uordenligt":-2,"uorganiserede":-2,"uoverskuelig":-2,"uoverskuelige":-2,"uoverskueligt":-2,"uovertruffen":3,"uovervindelig":2,"uplettet":2,"uprofessionel":-2,"uprofessionelle":-2,"uprofessionelt":-2,"upræcis":-2,"upræcise":-2,"upræcist":-2,"uretfærdig":-2,"uretfærdighed":-2,"uretmæssig":-2,"uretmæssige":-2,"uretmæssigt":-2,"urimelig":-2,"urimeligt":-2,"uro":-2,"uroen":-2,"urolig":-2,"uroligt":-2,"usaglig":-2,"usaglige":-2,"usagligt":-2,"usammenhængende":-2,"usand":-2,"usande":-2,"usandt":-2,"useriøs":-2,"useriøse":-2,"useriøst":-2,"usikker":-2,"usikkerhed":-2,"usikkerheden":-2,"usikkert":-2,"uskik":-2,"uskikken":-2,"usle":-3,"usmagelig":-2,"usmagelige":-2,"usmageligt":-2,"usmart":-2,"usmarte":-2,"usnerpede":2,"usnerpet":2,"usnoppede":2,"usnoppet":2,"usofistikerede":-2,"usofistikeret":-2,"usolidarisk":-2,"usolidariske":-2,"uspiselig":-2,"uspiselige":-2,"uspiseligt":-2,"uspændende":-2,"ussel":-3,"usselt":-3,"ustabil":-2,"ustabile":-2,"ustabilt":-2,"ustoppelig":2,"usund":-2,"usunde":-2,"usundhed":-2,"usundheden":-2,"usundt":-2,"usvigelig":2,"usvigelige":2,"usvigeligt":2,"usvækkede":2,"usvækket":2,"usympatisk":-2,"usympatiske":-2,"usømmelig":-2,"usømmelige":-2,"usømmeligt":-2,"usårlig":2,"usårlige":2,"usårlighed":2,"usårligt":2,"utak":-2,"utakken":-2,"utaknemmelig":-2,"utaknemmelighed":-2,"utaknemmeligheden":-2,"utaknemmeligt":-2,"utidig":-2,"utidige":-2,"utidighed":-2,"utidigt":-2,"utidssvarende":-2,"utilbøjelig":-2,"utilbøjelighed":-2,"utilbøjeligt":-2,"utilfreds":-2,"utilfredse":-2,"utilfredshed":-2,"utilfredsheden":-2,"utilfredsstillende":-2,"utilgivelig":-3,"utilgiveligt":-3,"utilladelig":-2,"utilladelige":-2,"utilladeligt":-2,"utilpas":-2,"utilpashed":-2,"utilpassede":-2,"utilpasset":-2,"utilregnelig":-2,"utilregnelige":-2,"utilregnelighed":-2,"utilregneligt":-2,"utilrådelig":-2,"utilrådelige":-2,"utilrådeligt":-2,"utilsigtede":-2,"utilsigtet":-2,"utilstrækkelig":-2,"utilstrækkelige":-2,"utilstrækkelighed":-2,"utilstrækkeligt":-2,"utiltalende":-2,"utiltrækkende":-2,"utjekkede":-2,"utjekket":-2,"utålmodig":-2,"utålmodige":-2,"utålmodigt":-2,"uvidende":-2,"uvidenhed":-2,"uvidenskablelig":-2,"uvidenskablelige":-2,"uvidenskableligt":-2,"uvist":-1,"uvurderlig":3,"uvurderlige":3,"uvurderligt":3,"uværdig":-2,"uværdige":-2,"uværdigt":-2,"uægte":-2,"uærlig":-2,"uønsket":-2,"vag":-2,"vagt":-2,"vaklende":-1,"validere":1,"validerer":1,"valideret":1,"validering":1,"vandt":3,"vanskelig":-1,"vanskelighed":-2,"vanskeligheder":-2,"vanskeligst":-1,"vanskeligt":-1,"vantro":-1,"vanvid":-3,"vanvidsbilist":-3,"vanvittig":-3,"vanvittige":-3,"vanvittigste":-3,"vanvittigt":-3,"vanæret":-2,"varm":1,"varme":2,"varmende":2,"varmest":1,"vedtage":1,"vedtager":1,"velbefindende":2,"velbegrundet":2,"velduftende":2,"veldækkede":2,"veldækket":2,"velegnede":2,"velegnet":2,"veletabledet":2,"veletablerede":2,"velforarbejdede":2,"velforarbejdet":2,"velforberedt":2,"velforberedte":2,"velformulerede":2,"velformuleret":2,"velfornøjede":3,"velfornøjet":3,"velfortjent":2,"velfortjente":2,"velfungerende":2,"velfærdstruet":-2,"velgjort":2,"velgørende":2,"velgående":2,"velhavende":2,"velholdt":2,"velholdte":2,"velhængt":2,"velindrettede":2,"velindrettet":2,"velinformeret":2,"velkendt":2,"velkendte":2,"velkommen":2,"vellidt":3,"vellidte":3,"vellykket":3,"velmodtaget":3,"velnærede":2,"velnæret":2,"velopdragen":2,"veloplyst":2,"velordnede":2,"velordnet":2,"veloverståede":2,"veloverstået":2,"velovervejet":2,"velplaceret":2,"velplejede":2,"velplejet":2,"velprøvede":2,"velprøvet":2,"velsigne":2,"velsignelse":3,"velsigner":2,"velsignet":3,"velstand":3,"velstegt":3,"velstående":3,"velsyngende":3,"veltilfreds":3,"veludført":2,"velvære":2,"vemod":-2,"vemodig":-2,"vemodighed":-2,"vemodigt":-2,"venlig":2,"venlighed":2,"venligheden":2,"venligst":2,"venligt":2,"ventede":-1,"venter":-1,"vidtgående":1,"vidunder":3,"vidundere":3,"vidunderlig":4,"vidunderlige":4,"vidunderligt":4,"vild":2,"vildeste":3,"vildledende":-3,"vildledning":-2,"vildrede":-2,"villighed":2,"vinde":2,"vindende":4,"vinder":3,"virkelyst":2,"virksom":1,"virulent":-2,"vision":1,"visioner":1,"visioning":1,"visionær":3,"vitalitet":3,"vitamin":1,"vittigheder":2,"voksende":1,"vold":-3,"voldelig":-3,"voldelige":-3,"voldshandling":-3,"voldshandlinger":-3,"voldshandlingerne":-3,"voldsom":-2,"voldsomme":-2,"voldsomt":-2,"voldtage":-4,"voldtægt":-4,"voldtægter":-4,"voldtægterne":-4,"voldtægtsforbryder":-4,"voldtægtsoffer":-3,"voldtægtsofre":-3,"vrag":-2,"vred":-3,"vrede":-3,"vredt":-3,"vulgaritet":-3,"vulgariteter":-3,"vulgær":-3,"vundet":3,"vægelsindede":-2,"vægelsindet":-2,"vækst":2,"væksthåb":3,"væmmelse":-3,"væmmelsen":-3,"værd":2,"værdifuld":2,"værdifuldt":2,"værdig":2,"værdige":2,"værdigt":2,"værdiløs":-2,"værdiløst":-2,"værdistigning":2,"værdistigningen":2,"værdsat":2,"værdsætte":2,"værner":2,"værre":-3,"værst":-3,"værste":-3,"væsentlig":1,"væve":-1,"vås":-2,"win":3,"win-win":3,"woo":3,"woohoo":3,"wooo":4,"woow":4,"wow":4,"wowow":4,"wowww":4,"wtf":-2,"yde":1,"ydet":1,"ydmyge":-3,"ydmygede":-3,"ydmygelse":-3,"ydmygelser":-3,"ydmygelserne":-3,"ydmygende":-3,"ydmyget":-3,"yeah":3,"yeees":2,"yees":2,"yes":2,"ynde":2,"ynder":2,"yndig":3,"yndigt":3,"ynkelig":-2,"ynkelige":-2,"ynkeligt":-2,"ynkværdig":-2,"ynkværdige":-2,"yummy":3,"ækel":-3,"ækelt":-3,"ækle":-3,"ængstelig":-2,"ængstelige":-2,"ængstende":-2,"ære":2,"æren":2,"æresvold":2,"æret":2,"ærgerlig":-2,"ærgerligt":-2,"ærgrelse":-2,"ærlig":2,"ærligt":2,"ødelagt":-2,"ødelagte":-3,"ødelægge":-3,"ødelæggende":-2,"ødelægger":-3,"øge":1,"øgede":1,"øger":1,"økovenlig":2,"økovenligt":2,"ømme":-1,"ønske":2,"ønskede":2,"ønskelig":2,"ønskelige":2,"ønskeligt":2,"ønsker":2,"ønsket":2,"øredøvende":-2,"øv":-3,"ånd":1,"åndrig":2,"åndrige":2,"åndrigt":2,"årvågen":3,"årvågent":3,"årvågne":3}</script>
 <script>
-"use strict";
+/* Lytte-Sass – version 25
+   Én sassy emoji på en rund skærm, der følger stemningen i det, der bliver sagt omkring den.
+   Ørerne er to små AI'er, der kører på telefonen i hver sin baggrundstråd (intet sendes ud af telefonen):
+   - Lyd-tråden: Silero VAD (hører, om der bliver talt) og YAMNet (genkender grin, råb, hvisken, klap, gråd, nys, bøvs …).
+   - Tale-tråden: Ekko v1 Tiny (dansk tale → tekst). Teksten matches mod nøgleordene og den danske AFINN-ordliste. */
 const $ = id => document.getElementById(id);
-let antal = 0;
-/* ================= STEMNINGS-EMOJIEN =================
-   Én sassy emoji i midten af den runde skærm.
-   - Lyd (med det samme): emojien bevæger sig i takt med stemmerne, griner med, når nogen griner, og spærrer øjnene op ved høje udbrud.
-   - Ord (Whisper-AI, 1–3 sek. efter): nøgleordene bestemmer, hvilken stemning den viser.
-   - Sass hele tiden: kigger på neglene, laver hår-flip, ruller med øjnene, nipper til te og smasker – også når der ikke sker noget. */
+const tilf = a => a[Math.floor(Math.random() * a.length)];
+const vent = ms => new Promise(r => setTimeout(r, ms));
+const RATE = 16000;
+
+/* ---------- rester fra version 23-24 fjernes (service worker og den gamle Whisper-model på telefonen) ---------- */
+if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+if (window.caches) caches.delete("transformers-cache").catch(() => {});
+
+/* ---------- modelfilerne (faste versioner, kontrolleres med størrelse og SHA-256) ---------- */
+const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.29.0/dist/";
+const EKKO = "https://huggingface.co/RyeAI/ekko-v1-tiny/resolve/e37e698805c538e447c25062ab13fa862462ee9e/onnx-sherpa/";
+const MODELLER = {
+  vad: { navn: "VAD", url: new URL("silero_vad.onnx", location.href).href, bytes: 643854 },
+  yamnet: { navn: "lyd-AI", url: "https://huggingface.co/audiomagic/yamnet-onnx/resolve/f25b741c2f0bdc6d7e6db24b5fddda23347dbafd/yamnet.onnx", bytes: 16093355, sha: "d3835ffbbd4a1bb3e777f0ca217b5007907f5171dd5d17c4236b95b2af8f908e" },
+  pre: { navn: "tale-AI", url: new URL("nemo80.onnx", location.href).href, bytes: 89498 },
+  dec: { navn: "tale-AI", url: EKKO + "decoder.int8.onnx", bytes: 3328663, sha: "09beaa741719190c0052566a0785de0de212f1b89b0e8e8293fe08e1d0ebb352" },
+  joi: { navn: "tale-AI", url: EKKO + "joiner.int8.onnx", bytes: 777055, sha: "894007e36304dcc24584e2dbbe4dff9b47088fd6e9c0763f38344b270a2ccc72" },
+  tokens: { navn: "tale-AI", url: EKKO + "tokens.txt", bytes: 231, sha: "f6240fdbb496236106174a08b086a1a59a209aea50c5468b5233f0da9e62780b" },
+  enc: { navn: "tale-AI", url: EKKO + "encoder.int8.onnx", bytes: 131201109, sha: "e7ee366cb92cbf5b14beee01f04245293185ec3b271bb12acd7715e94d1f4cf2" }
+};
+
+/* ================= STEMNINGERNE ================= */
 const ANSIGTER = {
-  hvile: ["😏", "😌", "😏", "🫦"], lytter: ["👀", "🤨", "😏", "🧐"], vaagner: ["😮"], sover: ["😴"],
-  glad: ["😁", "😄", "🥳"], griner: ["😂", "🤣", "😆"], fnis: ["🤭", "😆"], fjollet: ["🤪", "😜"],
-  trist: ["🥹", "😢", "😭"], sur: ["😤", "😒", "🙄"], chok: ["😱", "🤯", "😳", "🫢"], forelsket: ["😍", "🥰", "😚"], sod: ["🥺", "🥹"],
+  hvile: ["😏", "😌", "🫦", "😏"], lytter: ["👀", "🧐", "🤨"], vaagner: ["😮"], sover: ["😴"],
+  glad: ["😁", "😄", "😊"], griner: ["😂", "🤣", "😆"], fnis: ["🤭", "😆"], fjollet: ["🤪", "😜"],
+  trist: ["🥹", "🥺"], sur: ["😤", "😒", "🙄"], chok: ["😱", "🤯", "😳", "🫢"], forelsket: ["😍", "🥰", "😚"], sod: ["🥺", "🥹"],
   sassy: ["😏", "💁‍♀️", "😌", "🫦"], cool: ["😎"], tvivl: ["🤨", "🧐", "🤔"], klog: ["🤓", "🧐"], nysgerrig: ["👀", "🫢", "🤭"],
   traet: ["🥱", "😮‍💨"], keder: ["🙄", "😮‍💨"], fest: ["🥳", "🤩"], pinlig: ["🫣", "😅", "😳"], stolt: ["🤩", "😌"], sulten: ["😋"],
-  klovn: ["🤡"], cowboy: ["🤠"]
+  klovn: ["🤡"], cowboy: ["🤠"], syg: ["🤧", "😷"], klam: ["🤢", "😬"]
 };
-/* sass-krydderi: de sassy bevægelser, hver stemning kan få oveni */
+/* sassy bevægelser, hver stemning kan få oveni (roligt – intet hopper) */
 const KRYDDERI = {
   hvile: ["negle", "harflip", "oejenrul", "te", "blink", "smask", "sloejfe"], lytter: ["te", "te", "oejenrul", "blink"],
-  glad: ["negle", "klap", "harflip"], griner: ["klap", "hop"], fnis: ["te", "blink"], sassy: ["negle", "harflip", "oejenrul", "smask"],
-  cool: ["negle", "blink"], stolt: ["klap", "negle"], fest: ["hop", "klap"], nysgerrig: ["te", "te", "blink"], tvivl: ["oejenrul"],
-  sur: ["oejenrul"], keder: ["negle", "oejenrul"], chok: ["ryst"], forelsket: ["blink", "smask"], fjollet: ["hop"]
+  glad: ["negle", "klap", "harflip"], griner: ["klap"], fnis: ["te", "blink"], sassy: ["negle", "harflip", "oejenrul", "smask"],
+  cool: ["negle", "blink"], stolt: ["klap", "negle"], fest: ["klap", "festhat"], nysgerrig: ["te"], tvivl: ["oejenrul"],
+  sur: ["oejenrul"], keder: ["negle", "oejenrul"], forelsket: ["blink", "smask"], klam: ["oejenrul"]
 };
-const STEMNING_DATA = JSON.parse(document.getElementById("stemning").textContent);
-const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const REGLER = STEMNING_DATA.map(([stemning, ekstra, vaegt, trig]) => {
-  const dele = trig.map(t => (!/[\s'’&\d-]/.test(t) && t.length >= 4) ? esc(t) + "\\p{L}*" : esc(t));
-  return { stemning, ekstra, vaegt, rx: new RegExp("(?<![\\p{L}\\d])(?:" + dele.join("|") + ")(?![\\p{L}\\d])", "gu") };
-});
-const TONE = [
-  [/(^|\s)(hvad|hvorfor|hvordan|hvem|hvornår|hvilken|what|why|how|who|when)(\s|$)/u, "tvivl"],
-  [/(^|\s)(haha+|hihi|lol|griner)(\s|$)/u, "griner"]
-];
-const tilf = a => a[Math.floor(Math.random() * a.length)];
-/* Tider: et ansigt bliver mindst 1,8 sek.; grin og chok må tage over efter 0,8 sek.
-   Uden ny stemning i 8 sek. går den tilbage til sin sassy hvile; efter 30 sek. helt uden stemmer sover den. */
-const MIN_HOLD = 1800, HURTIG_HOLD = 800, TIL_HVILE = 8000, SOV_EFTER = 30000, VENT_MAX = 4000, KRYDDER_PAUSE = 3800;
-const ROLIGE = ["hvile", "lytter", "vaagner"];
-let nuStemning = "hvile", nuVaegt = 0, visesSiden = 0, sidstStemning = 0, sidstTale = 0, sidstStemme = 0, sidstKrydderi = 0, sidstOrdStemning = 0, venter = null, grundAnsigt = "😏";
+/* lyde fra YAMNet: [stemning, vægt, grænse, ekstra] */
+const LYDE = {
+  latter: ["griner", 4, .3, "klap"], fnis: ["fnis", 3, .3, ""], skrig: ["chok", 4, .35, ""], raab: ["chok", 3, .4, ""], gisp: ["chok", 2, .35, ""],
+  hvisk: ["nysgerrig", 3, .3, "te"], graad: ["sod", 3, .35, ""], suk: ["keder", 2, .3, "oejenrul"], host: ["syg", 2, .4, ""],
+  klam: ["klam", 3, .3, "oejenrul"], snorken: ["traet", 2, .4, ""], klap: ["fest", 3, .3, "klap"], knips: ["sassy", 2, .4, "negle"]
+};
+const ROLIGE = new Set(["hvile", "lytter", "vaagner", "sover"]);
+/* tider: et ansigt bliver mindst 2,5 sek.; grin og skrig må tage over efter 1 sek.; uden ny stemning i 6 sek. går den tilbage
+   til sit sassy grundansigt; efter 30 sek. helt uden stemmer sover den */
+const MIN_HOLD = 2500, HURTIG = 1000, UDLOEB = 6000, SOV = 30000, VENT = 4000;
 
-function saetAnsigt(tegn) {
-  const a = $("ansigt"); if (a.textContent === tegn) return;
-  /* skift med et lille tegnefilms-klem og pop (uden at blive mørk/gennemsigtig) */
-  a.animate([{ transform: "scale(1)" }, { transform: "scale(1.12,.74)" }], { duration: 100, easing: "ease-in" }).onfinish = () => {
-    a.textContent = tegn; a.animate([{ transform: "scale(.84,1.14)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 280, easing: "ease-out" });
-  };
-}
-function tilbehoer(tegn) { const t = $("hat"); if (t.textContent === (tegn || "")) return; t.textContent = tegn || ""; if (tegn) t.animate([{ transform: "translateY(-30%) scale(.6)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1 }], { duration: 300, easing: "ease-out" }); }
-function haand(tegn, bev, ms) { const h = $("haand"); h.getAnimations().forEach(x => x.cancel()); h.textContent = tegn; h.animate(bev, { duration: ms || 1600, easing: "ease-in-out" }).onfinish = () => { h.textContent = ""; }; }
-function figurBev(kf, ms) { $("figur").animate(kf, { duration: ms || 900, easing: "ease-in-out" }); }
-/* et kort sassy ansigt, som bagefter går tilbage til det ansigt, stemningen har */
-function kortAnsigt(tegn, ms) { saetAnsigt(tegn); setTimeout(() => { if ($("ansigt").textContent === tegn && tegn !== grundAnsigt) saetAnsigt(grundAnsigt); }, ms); }
-const BEVAEG = {
-  klap: () => haand("👏", [{ transform: "scale(1)" }, { transform: "scale(.75)" }, { transform: "scale(1.1)" }, { transform: "scale(.75)" }, { transform: "scale(1.1)" }, { transform: "scale(.75)" }, { transform: "scale(1)" }]),
-  negle: () => { kortAnsigt("😌", 1800); haand("💅", [{ transform: "rotate(0)" }, { transform: "rotate(-18deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(0)" }], 1800); },
-  te: () => haand("🧋", [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-30%,-25%) rotate(-25deg)" }, { transform: "translate(-30%,-25%) rotate(-25deg)" }, { transform: "translate(0,0) rotate(0)" }]),
-  harflip: () => { kortAnsigt("💁‍♀️", 1500); figurBev([{ transform: "rotate(0)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(0)" }]); },
-  oejenrul: () => { kortAnsigt("🙄", 1400); figurBev([{ transform: "translateY(0)" }, { transform: "translateY(-6%) rotate(-6deg)" }, { transform: "translateY(0)" }]); },
-  blink: () => kortAnsigt("😉", 900),
-  smask: () => { kortAnsigt(tilf(["😗", "😚"]), 1000); haand("🤌", [{ transform: "scale(.8)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], 1000); },
-  hop: () => figurBev([{ transform: "translateY(0)" }, { transform: "translateY(-10%)" }, { transform: "translateY(0)" }, { transform: "translateY(-6%)" }, { transform: "translateY(0)" }], 800),
-  ryst: () => figurBev([{ transform: "translateX(0)" }, { transform: "translateX(-5%)" }, { transform: "translateX(5%)" }, { transform: "translateX(-4%)" }, { transform: "translateX(0)" }], 500),
-  krone: () => tilbehoer("👑"), sloejfe: () => tilbehoer("🎀"), festhat: () => tilbehoer("🎉")
-};
-const PAA_HOVEDET = ["krone", "sloejfe", "festhat"];
-function krydder(st) { const valg = KRYDDERI[st]; if (!valg) return; sidstKrydderi = Date.now(); BEVAEG[tilf(valg)](); }
-function visStemning(st, ekstra, nu, vaegt) {
-  nuStemning = st; nuVaegt = vaegt || 0; visesSiden = nu;
-  if (!PAA_HOVEDET.includes(ekstra)) tilbehoer("");
-  grundAnsigt = tilf(ANSIGTER[st] || ANSIGTER.hvile); saetAnsigt(grundAnsigt);
-  if (ekstra && BEVAEG[ekstra]) { sidstKrydderi = nu; setTimeout(BEVAEG[ekstra], 450); }
-  else if (KRYDDERI[st] && Math.random() < .55) { sidstKrydderi = nu; setTimeout(() => krydder(st), 700); }
-  antal++; $("tael").textContent = antal + " skift";
-}
-function foreslaa(f, nu) { if (!venter || f.vaegt >= venter.vaegt) venter = { ...f, tid: nu }; vaelg(nu); }
-/* ny tekst fra AI'en: hvert fund tæller kun én gang pr. tekststykke */
-let lyt = function (noegle, tekst) {
-  const nu = Date.now(); sidstTale = nu;
-  if (nuStemning === "sover") visStemning("vaagner", "", nu, 0);
-  const t = " " + String(tekst).toLowerCase().replace(/[.,!?;:"()]/g, " ") + " ";
-  const set = set_for(noegle); let bedst = null;
+/* nøgleordene (Google Doc'et «Lytte-Sass – nøgleord») og den danske AFINN-ordliste */
+const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const REGLER = JSON.parse($("stemning").textContent).map(([stemning, ekstra, vaegt, trig], i) => ({
+  i, stemning, ekstra, vaegt,
+  rx: new RegExp("(?<![\\p{L}\\d])(?:" + trig.map(t => (!/[\s'’&\d-]/.test(t) && t.length >= 4) ? esc(t) + "\\p{L}*" : esc(t)).join("|") + ")(?![\\p{L}\\d])", "gu")
+}));
+const AFINN = JSON.parse($("afinn").textContent);
+const TONE = [[/ (hvad|hvorfor|hvordan|hvem|hvornår|hvilken|what|why|how|who|when) /u, "tvivl"], [/ (haha\p{L}*|hihi\p{L}*|lol) /u, "griner"]];
+/* finder den stærkeste stemning i ny tekst; hvert fund tæller kun én gang pr. ytring */
+function forstaa(tekst, fundet) {
+  const t = " " + tekst.toLowerCase().replace(/[.,!?;:"()]/g, " ").replace(/\s+/g, " ").trim() + " ";
+  let bedst = null;
   for (const r of REGLER) {
     r.rx.lastIndex = 0; let m;
     while ((m = r.rx.exec(t))) {
-      const id = r.stemning + "@" + m.index;
-      if (!set.has(id)) { set.add(id); const p = r.vaegt * 1000 + m.index; if (!bedst || p > bedst.p) bedst = { p, stemning: r.stemning, ekstra: r.ekstra, vaegt: r.vaegt }; }
+      if (!fundet.has("r" + r.i)) { fundet.add("r" + r.i); const p = r.vaegt * 1000 + m.index; if (!bedst || p > bedst.p) bedst = { p, ny: r.stemning, ekstra: r.ekstra, vaegt: r.vaegt }; }
       if (m[0] === "") r.rx.lastIndex++;
     }
   }
-  if (!bedst && !set.size) for (const [rx, st] of TONE) if (rx.test(t)) { set.add(st); bedst = { stemning: st, ekstra: "", vaegt: 2 }; break; }
-  if (bedst) { sidstOrdStemning = nu; ringLys(); foreslaa(bedst, nu); }
+  if (bedst) return bedst;
+  const ord = t.trim().split(" "); let sum = 0;
+  for (let k = 0; k < ord.length; k++) for (const o of [ord[k], ord[k] + " " + ord[k + 1]]) if (AFINN[o] !== undefined && !fundet.has("a" + o)) { fundet.add("a" + o); sum += AFINN[o]; }
+  if (sum >= 4) return { ny: "glad", vaegt: 3, ekstra: "klap" };
+  if (sum >= 2) return { ny: "glad", vaegt: 2, ekstra: "" };
+  if (sum <= -4) return { ny: "sur", vaegt: 3, ekstra: "oejenrul" };
+  if (sum <= -2) return { ny: "keder", vaegt: 2, ekstra: "" };
+  for (const [rx, ny] of TONE) if (rx.test(t) && !fundet.has("t" + ny)) { fundet.add("t" + ny); return { ny, vaegt: ny === "griner" ? 3 : 1, ekstra: "" }; }
+  return null;
+}
+
+/* ================= ANSIGTET ================= */
+let st = "hvile", stVaegt = 0, vistTid = 0, forstaerket = 0, venter = null, grund = "😏", vistTegn = "😏", side = 0;
+let sidstTale = 0, sidstSass = 0, naesteSass = 10000, zzzTid = 0, antal = 0, taleAktiv = false;
+/* to lag krydstones blødt, når ansigtet skifter */
+function vend(tegn) {
+  if (tegn === vistTegn) return;
+  const ny = $("ansigt" + (1 - side)), gl = $("ansigt" + side);
+  ny.textContent = tegn; ny.classList.add("vist"); gl.classList.remove("vist");
+  side = 1 - side; vistTegn = tegn;
+}
+function kort(tegn, ms) { vend(tegn); setTimeout(() => { if (vistTegn === tegn && tegn !== grund) vend(grund); }, ms); }
+function hat(tegn) { $("hat").textContent = tegn || ""; $("hat").classList.toggle("vist", !!tegn); }
+function haand(tegn, vrid, ms) {
+  const h = $("haand"); h.getAnimations().forEach(a => a.cancel()); h.textContent = tegn;
+  h.animate([{ opacity: 0, transform: "rotate(0deg)" }, { opacity: 1, transform: `rotate(${vrid}deg)`, offset: .3 }, { opacity: 1, transform: `rotate(${-vrid / 2}deg)`, offset: .65 }, { opacity: 0, transform: "rotate(0deg)" }], { duration: ms, easing: "ease-in-out" }).onfinish = () => { h.textContent = ""; };
+}
+const BEVAEG = {
+  klap: () => haand("👏", 6, 1600),
+  negle: () => { kort("😌", 1800); haand("💅", 10, 1800); },
+  te: () => haand("🧋", -12, 2000),
+  harflip: () => kort("💁‍♀️", 1600),
+  oejenrul: () => kort("🙄", 1500),
+  blink: () => kort("😉", 900),
+  smask: () => { kort(tilf(["😗", "😚"]), 1100); haand("🤌", 6, 1100); },
+  krone: () => hat("👑"), sloejfe: () => hat("🎀"), festhat: () => hat("🎉")
 };
-const saetninger = new Map();
-function set_for(noegle) { if (!saetninger.has(noegle)) { saetninger.set(noegle, new Set()); if (saetninger.size > 30) saetninger.delete(saetninger.keys().next().value); } return saetninger.get(noegle); }
+const PAA_HOVEDET = new Set(["krone", "sloejfe", "festhat"]);
+function sass(navn) { sidstSass = Date.now(); naesteSass = 9000 + Math.random() * 5000; if (BEVAEG[navn]) BEVAEG[navn](); }
+function vis(ny, ekstra, vaegt) {
+  const nu = Date.now();
+  st = ny; stVaegt = vaegt || 0; vistTid = forstaerket = nu;
+  if (!PAA_HOVEDET.has(ekstra)) hat("");
+  grund = tilf(ANSIGTER[ny]); vend(grund);
+  if (ekstra) setTimeout(() => sass(ekstra), 400);
+  else if (KRYDDERI[ny] && !ROLIGE.has(ny) && Math.random() < .4) setTimeout(() => sass(tilf(KRYDDERI[ny])), 600);
+  if (!ROLIGE.has(ny)) { antal++; $("tael").textContent = antal + " skift"; }
+  logg("STEMNING " + ny + (ekstra ? " +" + ekstra : ""));
+}
+function foreslaa(ny, vaegt, ekstra) { const nu = Date.now(); if (!venter || vaegt >= venter.vaegt) venter = { ny, vaegt, ekstra, tid: nu }; vaelg(nu); }
 function vaelg(nu) {
   if (!venter) return;
-  if (nu - venter.tid > VENT_MAX) { venter = null; return; }
-  const v = venter, holdt = nu - visesSiden, roligNu = ROLIGE.includes(nuStemning);
-  if (v.vaegt < 2 && !roligNu) { venter = null; return; }
-  if (v.stemning === nuStemning) {
-    sidstStemning = nu; venter = null;
-    if (nu - sidstKrydderi > 2500) { if (v.ekstra && BEVAEG[v.ekstra] && !PAA_HOVEDET.includes(v.ekstra)) { sidstKrydderi = nu; BEVAEG[v.ekstra](); } else krydder(v.stemning); }
-    return;
-  }
-  if (roligNu || holdt >= MIN_HOLD || (v.vaegt >= 4 && v.vaegt > nuVaegt && holdt >= HURTIG_HOLD)) { venter = null; sidstStemning = nu; visStemning(v.stemning, v.ekstra, nu, v.vaegt); }
+  if (nu - venter.tid > VENT) { venter = null; return; }
+  const v = venter, holdt = nu - vistTid, rolig = ROLIGE.has(st);
+  if (v.ny === st) { forstaerket = nu; venter = null; if (v.ekstra && nu - sidstSass > 3000) sass(v.ekstra); return; }
+  if (v.vaegt < 2 && !rolig) { venter = null; return; }
+  if (rolig || holdt >= MIN_HOLD || (v.vaegt >= 4 && v.vaegt > stVaegt && holdt >= HURTIG)) { venter = null; vis(v.ny, v.ekstra, v.vaegt); }
 }
-/* ringen lyser kort op, når AI'en har forstået et nøgleord */
-function ringLys() { $("rund").animate([{ boxShadow: "0 0 0 6px #2a1a35,0 0 0 7px #4a2a5c,0 0 50px rgba(255,95,168,.28)" }, { boxShadow: "0 0 0 6px #ff5fa8,0 0 0 7px #ffb3d6,0 0 70px rgba(255,95,168,.7)" }, { boxShadow: "0 0 0 6px #2a1a35,0 0 0 7px #4a2a5c,0 0 50px rgba(255,95,168,.28)" }], { duration: 700, easing: "ease-out" }); }
-function zzz() { const z = document.createElement("span"); z.className = "zzz"; z.textContent = "💤"; z.style.left = (52 + Math.random() * 14) + "%"; $("rund").append(z); setTimeout(() => z.remove(), 2600); }
-let zzzUr = 0, naesteKrydderi = KRYDDER_PAUSE;
+function ringLys() { $("rund").classList.remove("forstod"); void $("rund").offsetWidth; $("rund").classList.add("forstod"); }
+function zzz() { const z = document.createElement("span"); z.className = "zzz"; z.textContent = "💤"; z.style.left = (54 + Math.random() * 12) + "%"; $("rund").append(z); setTimeout(() => z.remove(), 3200); }
 setInterval(() => {
-  const nu = Date.now();
   if (!skalLytte) return;
-  if (nu - sidstTale >= SOV_EFTER) {
-    if (nuStemning !== "sover") { nuStemning = "sover"; visesSiden = nu; tilbehoer(""); grundAnsigt = "😴"; saetAnsigt("😴"); }
-    if (nu - zzzUr > 1400) { zzzUr = nu; zzz(); }
+  const nu = Date.now();
+  if (nu - sidstTale > SOV) {
+    if (st !== "sover") vis("sover");
+    if (nu - zzzTid > 2600) { zzzTid = nu; zzz(); }
     return;
   }
-  if (nuStemning === "sover") { visStemning("vaagner", "", nu, 0); return; }
   vaelg(nu);
-  const snakker = nu - sidstStemme < 1500;
-  if (nuStemning === "vaagner" && nu - visesSiden > 1000) visStemning(snakker ? "lytter" : "hvile", "", nu, 0);
-  else if (!ROLIGE.includes(nuStemning) && nu - sidstStemning > TIL_HVILE && nu - visesSiden > MIN_HOLD) visStemning(snakker ? "lytter" : "hvile", "", nu, 0);
-  else if (nuStemning === "hvile" && snakker && nu - visesSiden > 1500) visStemning("lytter", "", nu, 0);
-  else if (nuStemning === "lytter" && !snakker && nu - visesSiden > 4000) visStemning("hvile", "", nu, 0);
-  else if (KRYDDERI[nuStemning] && nu - sidstKrydderi > naesteKrydderi && nu - visesSiden > 1500) { krydder(nuStemning); naesteKrydderi = KRYDDER_PAUSE + Math.random() * 2500; }
-}, 300);
+  if (st === "sover") vis("vaagner");
+  else if (st === "vaagner" && nu - vistTid > 1200) vis(taleAktiv ? "lytter" : "hvile");
+  else if (!ROLIGE.has(st) && nu - forstaerket > UDLOEB && nu - vistTid > MIN_HOLD) vis(taleAktiv ? "lytter" : "hvile");
+  else if (st === "hvile" && taleAktiv && nu - vistTid > 1500) vis("lytter");
+  else if (st === "lytter" && !taleAktiv && nu - sidstTale > 5000) vis("hvile");
+  else if (KRYDDERI[st] && ROLIGE.has(st) && nu - sidstSass > naesteSass && nu - vistTid > 2000) sass(tilf(KRYDDERI[st]));
+}, 250);
 
-/* ================= MIKROFON UDEN BIP =================
-   Appen tager lyden direkte fra mikrofonen (ingen Chrome-talegenkendelse, derfor ingen bip).
-   1) Lyd-stemning: hver lydbid (ca. 43 ms) måles – snak, grin, høje udbrud og hvisken giver stemning med det samme.
-   2) Whisper-AI (kører på telefonen i en baggrundstråd): de seneste 3 sekunders tale sendes, så snart AI'en er ledig,
-      så den altid arbejder på det nyeste og ikke kommer bagud. */
-let skalLytte = false, ctx = null, strom = null, proc = null, analyser = null;
-function status(t, kl) { $("status").textContent = t; $("status").className = "status" + (kl ? " " + kl : ""); }
-function saet(v) { $("mic").classList.toggle("lytter", v); $("mic").textContent = v ? "💅" : "🎤"; $("mic").setAttribute("aria-label", v ? "Stop lytning" : "Start lytning"); if (!v) $("lyd").classList.remove("on"); }
-try { const s = localStorage.getItem("lyttesass-sprog"); if (s) $("sprog").value = s; } catch (e) {}
-$("sprog").addEventListener("change", () => { try { localStorage.setItem("lyttesass-sprog", $("sprog").value); } catch (e) {} });
-const WHISPER_SPROG = { "da-DK": "danish", "en-US": "english", "ar-SA": "arabic", "tr-TR": "turkish", "pl-PL": "polish", "uk-UA": "ukrainian", "de-DE": "german", "es-ES": "spanish", "fa-IR": "persian", "so-SO": "somali" };
-
-/* --- Whisper i en baggrundstråd. Med grafikchip: «base»-modellen (forstår dansk bedst). Er den for langsom (over 2,2 sek.)
-   eller fejler den, skifter den selv til «tiny». Uden grafikchip: «tiny» på flere processorkerner.
-   Tråden svarer altid på hver lydbid (også når den ikke er klar), så appen aldrig hænger og venter. --- */
-const WORKER_KODE = `
-import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1";
-env.allowLocalModels = false;
-let asr = null, gpu = false, model = "", tider = [], fejlI = 0, traade = 1;
-async function hent(navn) {
-  const gl = asr; asr = null; if (gl) { try { await gl.dispose(); } catch (x) {} }
-  const ny = await pipeline("automatic-speech-recognition", navn, {
-    device: gpu ? "webgpu" : "wasm",
-    dtype: gpu ? { encoder_model: "fp32", decoder_model_merged: "q4" } : "q8",
-    progress_callback: (p) => { if (p.status === "progress" && p.total) self.postMessage({ type: "hent", fil: p.file, loaded: p.loaded, total: p.total }); }
-  });
-  await ny(new Float32Array(16000), { language: "danish", task: "transcribe", max_new_tokens: 4 });
-  asr = ny; model = navn; tider = []; fejlI = 0;
-  self.postMessage({ type: "klar", gpu, model, traade });
+/* ================= ØRERNE: to baggrundstråde med ONNX Runtime ================= */
+/* henter en modelfil med fremskridt; gemmes på telefonen (Cache Storage), så den kun hentes første gang */
+async function hentFil(fil) {
+  let kasse = null;
+  try { kasse = await caches.open("lyttesass-modeller-v1"); } catch (e) {}
+  if (kasse) {
+    try {
+      const gemt = await kasse.match(fil.url);
+      if (gemt) { const b = new Uint8Array(await gemt.arrayBuffer()); if (b.length === fil.bytes) { self.postMessage({ type: "hent", url: fil.url, loaded: b.length }); return b; } await kasse.delete(fil.url); }
+    } catch (e) {}
+  }
+  const svar = await fetch(fil.url);
+  if (!svar.ok || !svar.body) throw new Error("kunne ikke hente " + fil.navn + " (" + svar.status + ")");
+  let strom = svar.body, gem = null;
+  if (kasse) { const [a, b] = strom.tee(); strom = a; gem = kasse.put(fil.url, new Response(b)).catch(() => {}); }
+  const data = new Uint8Array(fil.bytes), laeser = strom.getReader();
+  let n = 0, sidst = 0;
+  for (;;) {
+    const { done, value } = await laeser.read();
+    if (done) break;
+    if (n + value.length > data.length) throw new Error(fil.navn + " har en forkert størrelse");
+    data.set(value, n); n += value.length;
+    if (Date.now() - sidst > 300) { sidst = Date.now(); self.postMessage({ type: "hent", url: fil.url, loaded: n }); }
+  }
+  if (gem) await gem;
+  let ok = n === data.length;
+  if (ok && fil.sha) ok = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), x => x.toString(16).padStart(2, "0")).join("") === fil.sha;
+  if (!ok) { if (kasse) await kasse.delete(fil.url).catch(() => {}); throw new Error(fil.navn + " blev ikke hentet korrekt"); }
+  self.postMessage({ type: "hent", url: fil.url, loaded: n });
+  return data;
 }
-async function tilTiny() { gpu = false; self.postMessage({ type: "skifter" }); await hent("onnx-community/whisper-tiny"); }
-self.onmessage = async (e) => {
-  const d = e.data;
-  if (d.type === "load") {
-    try {
-      traade = self.crossOriginIsolated && !d.enkelt ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)) : 1;
-      env.backends.onnx.wasm.numThreads = traade;
-      try { gpu = !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter()); } catch (x) { gpu = false; }
-      try { await hent(gpu ? "onnx-community/whisper-base" : "onnx-community/whisper-tiny"); }
-      catch (x) { if (!gpu) throw x; gpu = false; await hent("onnx-community/whisper-tiny"); }
-    } catch (err) { self.postMessage({ type: "loadfejl", traade, besked: String(err && err.message || err) }); }
-  } else if (d.type === "lyd") {
-    if (!asr) { self.postMessage({ type: "tom" }); return; }
-    try {
+/* Tale-kernen: dansk tale → tekst med en NeMo-transducer (Ekko v1 Tiny) i ONNX Runtime.
+   Den samme funktion bruges i browserens baggrundstråd og i de lokale tests (Node).
+   kilder: { pre, enc, dec, joi } = modelfilernes bytes, tokens = indholdet af tokens.txt */
+async function lavTale(ort, kilder, ep) {
+  const valg = { executionProviders: [ep || "wasm"], graphOptimizationLevel: "all" };
+  const pre = await ort.InferenceSession.create(kilder.pre, valg);
+  const enc = await ort.InferenceSession.create(kilder.enc, valg);
+  const dec = await ort.InferenceSession.create(kilder.dec, valg);
+  const joi = await ort.InferenceSession.create(kilder.joi, valg);
+  const tokens = [];
+  for (const linje of kilder.tokens.split("\n")) { const m = linje.match(/^(.*) (\d+)\s*$/); if (m) tokens[+m[2]] = m[1]; }
+  const blank = tokens.indexOf("<blk>") >= 0 ? tokens.indexOf("<blk>") : tokens.length - 1, vocab = blank + 1;
+  /* forudsigelsesnettets tilstand: [lag, 1, skjult] – læses fra modellen, ellers parakeet-standarden 1 × 640 */
+  let lag = 1, skjult = 640;
+  const md = dec.inputMetadata && dec.inputMetadata[2];
+  if (md && Array.isArray(md.shape)) { if (typeof md.shape[0] === "number") lag = md.shape[0]; if (typeof md.shape[2] === "number") skjult = md.shape[2]; }
+  const nul = () => new ort.Tensor("float32", new Float32Array(lag * skjult), [lag, 1, skjult]);
+  async function decoder(y, h, c) {
+    const ind = {};
+    ind[dec.inputNames[0]] = new ort.Tensor("int32", Int32Array.of(y), [1, 1]);
+    ind[dec.inputNames[1]] = new ort.Tensor("int32", Int32Array.of(1), [1]);
+    ind[dec.inputNames[2]] = h; ind[dec.inputNames[3]] = c;
+    const r = await dec.run(ind);
+    return { ud: r[dec.outputNames[0]], h: r[dec.outputNames[2]], c: r[dec.outputNames[3]] };
+  }
+  async function transkriber(lyd) {
+    /* modellen er afprøvet med lyd, der er skaleret, så det højeste udsving er 0,95 */
+    let top = 0; for (let i = 0; i < lyd.length; i++) top = Math.max(top, Math.abs(lyd[i]));
+    const x = new Float32Array(lyd.length); const k = top > 0 ? .95 / top : 0; for (let i = 0; i < lyd.length; i++) x[i] = lyd[i] * k;
+    const ind1 = {};
+    ind1[pre.inputNames[0]] = new ort.Tensor("float32", x, [1, x.length]);
+    ind1[pre.inputNames[1]] = new ort.Tensor("int64", BigInt64Array.of(BigInt(x.length)), [1]);
+    const p = await pre.run(ind1);
+    const ind2 = {}; ind2[enc.inputNames[0]] = p[pre.outputNames[0]]; ind2[enc.inputNames[1]] = p[pre.outputNames[1]];
+    const e = await enc.run(ind2);
+    const eo = e[enc.outputNames[0]], D = eo.dims[1], T = eo.dims[2], data = eo.data;
+    const gyldige = Math.min(T, Number(e[enc.outputNames[1]].data[0]));
+    let st = await decoder(blank, nul(), nul());
+    const ud = [];
+    let t = 0, iRamme = 0;
+    while (t < gyldige) {
+      const ramme = new Float32Array(D); for (let d = 0; d < D; d++) ramme[d] = data[d * T + t];
+      const ind3 = {}; ind3[joi.inputNames[0]] = new ort.Tensor("float32", ramme, [1, D, 1]); ind3[joi.inputNames[1]] = st.ud;
+      const lg = (await joi.run(ind3))[joi.outputNames[0]].data;
+      let y = 0; for (let j = 1; j < vocab; j++) if (lg[j] > lg[y]) y = j;
+      if (lg.length > vocab) {
+        /* TDT-model: de sidste værdier fortæller, hvor mange rammer der springes over */
+        let s = vocab; for (let j = vocab + 1; j < lg.length; j++) if (lg[j] > lg[s]) s = j;
+        let spring = s - vocab;
+        if (y !== blank) { ud.push(y); st = await decoder(y, st.h, st.c); iRamme++; }
+        if (spring > 0) iRamme = 0;
+        if (iRamme >= 5) { iRamme = 0; spring = 1; }
+        if (y === blank && spring === 0) { iRamme = 0; spring = 1; }
+        t += spring;
+      } else if (y !== blank && iRamme < 10) { ud.push(y); st = await decoder(y, st.h, st.c); iRamme++; }
+      else { t++; iRamme = 0; }
+    }
+    return ud.map(i => tokens[i]).filter(s => s && !/^<.*>$/.test(s)).join("").replace(/▁/g, " ").replace(/\s+/g, " ").trim();
+  }
+  return { transkriber };
+}
+/* Lyd-tråden: Silero VAD på hver 32 ms lyd; YAMNet hvert 0,48 sek. på det seneste sekund */
+function lydTraad() {
+  const S = 512, YAM = 15360, YAM_HOP = 7680;
+  const GRUPPER = { tale: [0, 1, 2, 3], latter: [13, 14, 17], fnis: [15, 16, 18], skrig: [11], raab: [6, 7, 8, 9, 10], gisp: [39], hvisk: [12], graad: [19, 20, 21, 22], suk: [23], host: [42, 44, 45], klam: [53, 54, 55], snorken: [38], klap: [58, 61, 62], knips: [57] };
+  let vad = null, yam = null, h = null, c = null, rest = new Float32Array(0), pos = 0, aktiv = false, over = 0, under = 0;
+  const ring = new Float32Array(YAM); let ringPos = 0, fyldt = 0, siden = 0;
+  const nul = () => new ort.Tensor("float32", new Float32Array(128), [2, 1, 64]);
+  const valg = { executionProviders: ["wasm"] };
+  async function yamnet() {
+    const x = new Float32Array(YAM); for (let i = 0; i < YAM; i++) x[i] = ring[(ringPos + i) % YAM];
+    const ind = {}; ind[yam.inputNames[0]] = new ort.Tensor("float32", x, [YAM]);
+    const r = await yam.run(ind);
+    const ud = yam.outputNames.map(n => r[n]).find(t => t.dims[t.dims.length - 1] === 521).data;
+    const s = {}; for (const g in GRUPPER) s[g] = Math.max(...GRUPPER[g].map(i => ud[i]));
+    self.postMessage({ type: "lyde", s, pos });
+  }
+  async function haandter(d) {
+    if (d.type === "start") {
+      vad = await ort.InferenceSession.create(await hentFil(d.vad), valg); h = nul(); c = nul();
+      self.postMessage({ type: "vad-klar" });
+      try { yam = await ort.InferenceSession.create(await hentFil(d.yamnet), valg); self.postMessage({ type: "lyde-klar" }); }
+      catch (err) { self.postMessage({ type: "fejl", del: "lyde", besked: String(err && err.message || err) }); }
+    } else if (d.type === "nulstil") {
+      rest = new Float32Array(0); pos = 0; aktiv = false; over = under = 0; fyldt = siden = 0; if (vad) { h = nul(); c = nul(); }
+    } else if (d.type === "lyd") {
+      if (!vad) { pos += d.lyd.length; return; }
+      let x = d.lyd;
+      if (rest.length) { const y = new Float32Array(rest.length + x.length); y.set(rest); y.set(x, rest.length); x = y; }
+      let i = 0;
+      for (; i + S <= x.length; i += S) {
+        const ramme = x.slice(i, i + S);
+        const ind = {}; ind[vad.inputNames[0]] = new ort.Tensor("float32", ramme, [1, S]); ind[vad.inputNames[1]] = h; ind[vad.inputNames[2]] = c;
+        const r = await vad.run(ind); h = r[vad.outputNames[1]]; c = r[vad.outputNames[2]];
+        const p = r[vad.outputNames[0]].data[0];
+        pos += S;
+        over = p > .5 ? over + 1 : 0; under = p < .35 ? under + 1 : 0;
+        if (!aktiv && over >= 2) { aktiv = true; self.postMessage({ type: "tale", aktiv: true, pos: pos - over * S }); }
+        else if (aktiv && under >= 16) { aktiv = false; self.postMessage({ type: "tale", aktiv: false, pos: pos - under * S }); }
+        for (let k = 0; k < S; k++) { ring[ringPos] = ramme[k]; ringPos = (ringPos + 1) % YAM; }
+        fyldt = Math.min(YAM, fyldt + S); siden += S;
+        if (yam && fyldt === YAM && siden >= YAM_HOP) { siden = 0; await yamnet(); }
+      }
+      rest = x.slice(i);
+    }
+  }
+  let kaede = Promise.resolve();
+  self.onmessage = e => { kaede = kaede.then(() => haandter(e.data)).catch(err => self.postMessage({ type: "fejl", del: e.data.type === "start" ? "vad" : "lyd", besked: String(err && err.message || err) })); };
+}
+/* Tale-tråden: dansk tale → tekst */
+function taleTraad() {
+  let tale = null;
+  async function haandter(d) {
+    if (d.type === "start") {
+      const f = d.filer;
+      const pre = await hentFil(f.pre), dec = await hentFil(f.dec), joi = await hentFil(f.joi), tokens = new TextDecoder().decode(await hentFil(f.tokens));
+      tale = await lavTale(ort, { pre, dec, joi, tokens, enc: await hentFil(f.enc) });
+      await tale.transkriber(new Float32Array(8000));
+      self.postMessage({ type: "tale-klar" });
+    } else if (d.type === "tekst") {
       const t0 = performance.now();
-      const out = await asr(d.audio, { language: d.sprog, task: "transcribe", max_new_tokens: 48 });
-      const ms = performance.now() - t0; tider.push(ms); if (tider.length > 4) tider.shift(); fejlI = 0;
-      self.postMessage({ type: "tekst", tekst: (out && out.text) || "", id: d.id, ms });
-      if (model.endsWith("base") && tider.length >= 3 && tider.reduce((a, b) => a + b, 0) / tider.length > 2200) await hent("onnx-community/whisper-tiny");
-    } catch (err) {
-      self.postMessage({ type: "fejl", besked: String(err && err.message || err) });
-      if (gpu && ++fejlI >= 2) { try { await tilTiny(); } catch (x) { self.postMessage({ type: "loadfejl", traade, besked: String(x && x.message || x) }); } }
+      const tekst = tale ? await tale.transkriber(d.lyd) : "";
+      self.postMessage({ type: "tekst", id: d.id, tekst, ms: performance.now() - t0 });
     }
   }
-};`;
-let worker = null, aiKlar = false, aiOptaget = false, sendtTid = 0, segId = 0, aiInfo = "", aiTider = [], aiEnkelt = false;
-const hentet = {};
-function aiStatus() {
-  if (!aiKlar || !skalLytte) return;
-  const gns = aiTider.length ? aiTider.reduce((a, b) => a + b, 0) / aiTider.length / 1000 : 0;
-  status("Lytter… " + aiInfo + (gns ? " · " + gns.toFixed(1).replace(".", ",") + " s" : ""), "ok");
+  let kaede = Promise.resolve();
+  self.onmessage = e => { kaede = kaede.then(() => haandter(e.data)).catch(err => self.postMessage({ type: "fejl", del: e.data.type === "start" ? "tale" : "tekst", besked: String(err && err.message || err) })); };
 }
-function startAI() {
-  if (worker) return;
-  try { worker = new Worker(URL.createObjectURL(new Blob([WORKER_KODE], { type: "text/javascript" })), { type: "module" }); }
-  catch (e) { status("AI'en kunne ikke starte – lyd-stemning kører", "fejl"); return; }
-  worker.onmessage = e => {
-    const d = e.data;
-    if (d.type === "hent") { hentet[d.fil] = [d.loaded, d.total]; let l = 0, t = 0; for (const k in hentet) { l += hentet[k][0]; t += hentet[k][1]; } if (!aiKlar) status("Henter AI-ørerne… " + Math.round(100 * l / t) + " % (kun første gang)"); }
-    else if (d.type === "klar") {
-      aiKlar = true; aiOptaget = false; aiTider = [];
-      aiInfo = d.gpu ? (d.model.endsWith("base") ? "AI: stærk ✨" : "AI: hurtig ✨") : "AI: sparetilstand" + (d.traade > 1 ? " (" + d.traade + " kerner)" : "");
-      aiStatus(); if (taltSidenSendt >= .4) sendVindue(Math.min(3, taltSidenSendt + .7));
-    }
-    else if (d.type === "skifter") { aiKlar = false; status("Skifter til hurtigere AI…"); }
-    else if (d.type === "tom") aiOptaget = false;
-    else if (d.type === "tekst") {
-      aiOptaget = false; aiTider.push(d.ms); if (aiTider.length > 5) aiTider.shift(); aiStatus();
-      const t = renTekst(d.tekst); if (t) lyt("w" + d.id, t);
-      if (taltSidenSendt >= .4) sendVindue(Math.min(3, taltSidenSendt + .7));
-    }
-    else if (d.type === "fejl") aiOptaget = false;
-    else if (d.type === "loadfejl") {
-      aiKlar = aiOptaget = false;
-      /* fejlede den med flere processorkerner, prøves én gang mere med én kerne */
-      if (d.traade > 1 && !aiEnkelt) { aiEnkelt = true; worker.terminate(); worker = null; startAI(); }
-      else status("AI'en kunne ikke hentes – lyd-stemning kører", "fejl");
-    }
-  };
-  worker.onerror = () => { if (!aiKlar) status("AI'en kunne ikke hentes – lyd-stemning kører", "fejl"); };
-  worker.postMessage({ type: "load", enkelt: aiEnkelt });
+function lavTraad(hoved, ...hjaelp) {
+  const kode = `import * as ort from "${ORT_URL}ort.wasm.min.mjs";\nort.env.wasm.numThreads = 1;\nort.env.wasm.wasmPaths = "${ORT_URL}";\nort.env.logLevel = "error";\n`
+    + hjaelp.map(f => f.toString()).join("\n") + `\n(${hoved.toString()})();`;
+  return new Worker(URL.createObjectURL(new Blob([kode], { type: "text/javascript" })), { type: "module" });
 }
-/* Whisper finder nogle gange på tekst i stilhed eller musik (fx «Undertekster af …») – det sorteres fra */
-const FANTASI = /(undertekst|tekstning|tekster af|tak fordi (du|i) (så|lyttede|kiggede)|abonn|subscribe|thanks for watching|thank you for watching|amara|www\.|\.com|♪)/i;
-function renTekst(t) { t = String(t || "").trim(); if (t.length < 2 || FANTASI.test(t) || /^(\W|\s)+$/.test(t)) return ""; return t; }
-
-/* --- de sidste 4 sekunders lyd gemmes i en ring, så AI'en altid kan få det nyeste --- */
-let ring = null, ringPos = 0, ringFyldt = 0, rate = 48000;
-function nyRing(r) { rate = r; ring = new Float32Array(Math.round(r * 4)); ringPos = ringFyldt = 0; }
-function gemRing(buf) { for (let i = 0; i < buf.length; i++) { ring[ringPos] = buf[i]; ringPos = (ringPos + 1) % ring.length; } ringFyldt = Math.min(ring.length, ringFyldt + buf.length); }
-function sidste(sek) { const n = Math.min(ringFyldt, Math.floor(sek * rate)), ud = new Float32Array(n); let p = (ringPos - n + ring.length) % ring.length; for (let i = 0; i < n; i++) { ud[i] = ring[p]; p = (p + 1) % ring.length; } return ud; }
-/* sender de seneste sekunder til AI'en: 16 kHz og jævn lydstyrke */
-function sendVindue(sek) {
-  if (aiOptaget && Date.now() - sendtTid > 15000) aiOptaget = false;
-  if (!aiKlar || aiOptaget || !ring) return;
-  const raa = sidste(sek); if (raa.length < rate * .4) return;
-  const faktor = rate / 16000, n = Math.floor(raa.length / faktor), ud = new Float32Array(n); let top = 0;
-  for (let i = 0; i < n; i++) { const a = Math.floor(i * faktor), b = Math.min(raa.length, Math.floor((i + 1) * faktor)); let s = 0; for (let j = a; j < b; j++) s += raa[j]; ud[i] = s / Math.max(1, b - a); top = Math.max(top, Math.abs(ud[i])); }
-  const gain = Math.min(20, .9 / Math.max(top, 1e-3)); for (let i = 0; i < n; i++) ud[i] *= gain;
-  aiOptaget = true; sendtTid = Date.now(); taltSidenSendt = 0;
-  worker.postMessage({ type: "lyd", audio: ud, sprog: WHISPER_SPROG[$("sprog").value] || "danish", id: ++segId }, [ud.buffer]);
+let lydTr = null, taleTr = null, vadKlar = false, lydeKlar = false, taleKlar = false, lydFejl = "", taleFejl = "";
+const hentet = {}, TOTAL = Object.values(MODELLER).reduce((s, f) => s + f.bytes, 0);
+let taleTider = [];
+function oererStatus() {
+  if (!skalLytte) return;
+  const pct = Math.floor(100 * Object.values(hentet).reduce((s, n) => s + n, 0) / TOTAL);
+  if (!taleKlar && !taleFejl) status(pct < 100 ? "Henter AI-ørerne… " + pct + " % (kun første gang)" : "Gør tale-AI'en klar…");
+  else if (taleKlar) {
+    const gns = taleTider.length ? taleTider.reduce((a, b) => a + b, 0) / taleTider.length / 1000 : 0;
+    status("Lytter… dansk tale-AI klar ✨" + (gns ? " · " + gns.toFixed(1).replace(".", ",") + " s" : "") + (lydFejl ? " (lyde virker ikke)" : ""), lydFejl ? "fejl" : "ok");
+  } else status("Lytter… kun lyde – tale-AI'en kunne ikke starte", "fejl");
 }
-
-/* --- lyd-analyse: stemmer, grin, høje udbrud, hvisken og lang snak ---
-   Baggrundslyden måles som de 10 % svageste lydbidder de sidste 8 sekunder. Så bliver den ved med at høre stemmer,
-   også når der bliver snakket uafbrudt (fx en film), fordi der altid er små pauser mellem ordene. */
-const RAMME = 2048, ABS_MIN = .0015;
-let gulv = .003, gulvData = [], gulvN = 0, snitStemme = 0, stemmeN = 0, stemmeData = [], taltSidenSendt = 0, stilleTid = 0, historik = [], hviskSiden = 0, sidstHvisk = 0, sidstLydStemning = 0, sidstKeder = 0;
-function rammeLyd(buf) {
-  const dur = buf.length / rate, nu = Date.now();
-  let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-  const rms = Math.sqrt(sum / buf.length);
-  gulvData.push(rms); if (gulvData.length > Math.round(8 / dur)) gulvData.shift();
-  if (++gulvN % 12 === 0 && gulvData.length >= 20) { const s = gulvData.slice().sort((a, b) => a - b); gulv = Math.max(2e-4, s[Math.floor(s.length * .1)]); }
-  /* normal snak = midterste lydstyrke af stemmerne de sidste ca. 10 sek. (et råb eller grin flytter den næsten ikke) */
-  if (gulvN % 12 === 0 && stemmeData.length >= 20) { const s = stemmeData.slice().sort((a, b) => a - b); snitStemme = s[Math.floor(s.length / 2)]; }
-  const over = rms / gulv, stemme = over > 2.8 && rms > ABS_MIN, snak = over > 2 && rms > ABS_MIN;
-  gemRing(buf);
-  historik.push({ t: nu, v: over, s: stemme, r: rms }); while (historik.length && nu - historik[0].t > 20000) historik.shift();
-  if (snak) { sidstTale = nu; taltSidenSendt += dur; }
-  if (stemme) {
-    sidstStemme = nu; stilleTid = 0; stemmeN++;
-    stemmeData.push(rms); if (stemmeData.length > 240) stemmeData.shift();
-    $("lyd").classList.add("on");
-    if (nuStemning === "sover") visStemning("vaagner", "", nu, 0);
-  } else { stilleTid += dur; if (stilleTid > .3) $("lyd").classList.remove("on"); }
-  if (taltSidenSendt >= 1.2) sendVindue(3);
-  else if (stilleTid >= .35 && taltSidenSendt >= .4) sendVindue(Math.min(3, taltSidenSendt + .7));
-  lydStemning(over, stemme, nu, rms);
-}
-function lydGiv(st, vaegt, ekstra) { foreslaa({ stemning: st, ekstra: ekstra || "", vaegt }, Date.now()); }
-/* grin-rytme: kraftige stød (8x baggrundslyden og tydeligt højere end almindelig snak) med næsten stille ind imellem og jævn rytme */
-function grinRytme(bidder, minTop) {
-  const top = [];
-  for (let i = 1; i < bidder.length - 1; i++) if (bidder[i].v > 8 && bidder[i].r > snitStemme * 1.6 && bidder[i].v >= bidder[i - 1].v && bidder[i].v >= bidder[i + 1].v) top.push(i);
-  if (top.length < minTop) return false;
-  const afst = [];
-  for (let k = 1; k < top.length; k++) { afst.push(bidder[top[k]].t - bidder[top[k - 1]].t); let min = Infinity; for (let i = top[k - 1]; i <= top[k]; i++) min = Math.min(min, bidder[i].v); if (min > 3) return false; }
-  const gns = afst.reduce((a, b) => a + b, 0) / afst.length, spred = Math.sqrt(afst.reduce((a, b) => a + (b - gns) ** 2, 0) / afst.length);
-  return gns > 140 && gns < 380 && spred < gns * .25;
-}
-let chokKandidat = 0;
-function lydStemning(over, stemme, nu, rms) {
-  /* grin og råb måles mod den normale snak – derfor først, når den har hørt ca. 2,5 sek. stemmer */
-  if (nu - sidstLydStemning < 1500 || stemmeN < 60) { chokKandidat = 0; return; }
-  /* grin: mindst 5 stød i grin-rytme inden for 1,8 sek. */
-  if (grinRytme(historik.filter(h => nu - h.t <= 1800), 5)) { sidstLydStemning = nu; chokKandidat = 0; lydGiv("griner", 4, tilf(["klap", "hop"])); return; }
-  /* højt udbrud: mindst 5 lydbidder (ca. 0,2 sek.) inden for 0,7 sek., der er 2,5 gange højere end den normale snak.
-     Der ventes 0,45 sek. for at se, om det i stedet er starten på et grin (grin er også højt). */
-  if (!chokKandidat && snitStemme && historik.filter(h => nu - h.t <= 700 && h.s && h.r > snitStemme * 2.5 && h.v > 12).length >= 5) chokKandidat = nu;
-  if (chokKandidat && nu - chokKandidat > 450) {
-    chokKandidat = 0;
-    if (!grinRytme(historik.filter(h => nu - h.t <= 1200), 3)) { sidstLydStemning = nu; lydGiv("chok", 4, "ryst"); return; }
-  }
-  /* hvisken: svag, men vedvarende stemme i over 1,5 sek. (små pauser under 0,4 sek. tæller med) = sladder → te 🧋 */
-  if (over > 2 && over < 4.5 && rms > ABS_MIN) { if (!hviskSiden || nu - sidstHvisk > 400) hviskSiden = nu; sidstHvisk = nu; }
-  if (over >= 6) hviskSiden = 0;
-  if (hviskSiden && nu - hviskSiden > 1500 && nu - sidstHvisk < 300) { sidstLydStemning = nu; hviskSiden = 0; lydGiv("nysgerrig", 2, "te"); return; }
-  /* lang snak (over 60 % af de sidste 20 sek.) uden at AI'en har fundet noget i 15 sek.: sassy kedsomhed */
-  if (nu - sidstKeder > 25000 && nu - sidstOrdStemning > 15000 && historik.length && nu - historik[0].t > 18000) {
-    if (historik.filter(h => h.s).length / historik.length > .6) { sidstKeder = sidstLydStemning = nu; lydGiv("keder", 2, tilf(["negle", "oejenrul"])); }
+function modtag(d) {
+  if (d.type === "hent") { hentet[d.url] = d.loaded; oererStatus(); }
+  else if (d.type === "vad-klar") { vadKlar = true; logg("VAD klar"); }
+  else if (d.type === "lyde-klar") { lydeKlar = true; logg("YAMNet klar"); }
+  else if (d.type === "tale-klar") { taleKlar = true; logg("tale-AI klar"); oererStatus(); }
+  else if (d.type === "tale") vadSkift(d.aktiv, d.pos);
+  else if (d.type === "lyde") lyde(d.s);
+  else if (d.type === "tekst") tekstKom(d);
+  else if (d.type === "fejl") {
+    logg("FEJL " + d.del + ": " + d.besked);
+    if (d.del === "tale") taleFejl = d.besked;
+    else if (d.del === "tekst") { taleOptaget = false; naesteTale(); }
+    else lydFejl = d.besked;
+    oererStatus();
   }
 }
-/* emojien bevæger sig i takt med stemmerne (måles 60 gange i sekundet) */
-let pulsN = 0, pulsBuf = null;
-function pulsLoop() {
-  if (!skalLytte || !analyser) { pulsN = 0; $("puls").style.setProperty("--n", "0"); return; }
-  analyser.getFloatTimeDomainData(pulsBuf);
-  let s = 0; for (let i = 0; i < pulsBuf.length; i++) s += pulsBuf[i] * pulsBuf[i];
-  const rms = Math.sqrt(s / pulsBuf.length), over = rms / Math.max(gulv, 1e-4);
-  const maal = nuStemning !== "sover" && over > 2.8 && rms > ABS_MIN ?Math.min(1, Math.max(0, (20 * Math.log10(over) - 8) / 22)) : 0;
-  pulsN += (maal - pulsN) * (maal > pulsN ? .5 : .15);
-  $("puls").style.setProperty("--n", pulsN.toFixed(3));
-  requestAnimationFrame(pulsLoop);
+function startOerer() {
+  if (lydTr) return;
+  try {
+    lydTr = lavTraad(lydTraad, hentFil); lydTr.onmessage = e => modtag(e.data);
+    lydTr.onerror = () => { lydFejl = "lyd-tråden kunne ikke starte"; oererStatus(); };
+    lydTr.postMessage({ type: "start", vad: MODELLER.vad, yamnet: MODELLER.yamnet });
+    taleTr = lavTraad(taleTraad, hentFil, lavTale); taleTr.onmessage = e => modtag(e.data);
+    taleTr.onerror = () => { taleFejl = "tale-tråden kunne ikke starte"; oererStatus(); };
+    const { pre, dec, joi, tokens, enc } = MODELLER;
+    taleTr.postMessage({ type: "start", filer: { pre, dec, joi, tokens, enc } });
+  } catch (e) { taleFejl = lydFejl = String(e.message || e); oererStatus(); }
 }
 
-async function startLyd() {
-  strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
-  ctx = new (window.AudioContext || window.webkitAudioContext)();
-  nyRing(ctx.sampleRate);
-  const kilde = ctx.createMediaStreamSource(strom);
-  analyser = ctx.createAnalyser(); analyser.fftSize = 1024; pulsBuf = new Float32Array(analyser.fftSize); kilde.connect(analyser);
-  proc = ctx.createScriptProcessor(RAMME, 1, 1);
-  const stille = ctx.createGain(); stille.gain.value = 0;
-  proc.onaudioprocess = e => { if (skalLytte) rammeLyd(e.inputBuffer.getChannelData(0)); };
+/* ================= LYD IND: mikrofonen → 16 kHz ring (12 sek.) → lyd-tråden og tale-tråden ================= */
+const RING = 12 * RATE, ring = new Float32Array(RING);
+let abs = 0, skalLytte = false, ctx = null, strom = null, proc = null, lysTid = 0, lys = 0;
+function skriv(x) { for (let i = 0; i < x.length; i++) ring[(abs + i) % RING] = x[i]; abs += x.length; }
+function udsnit(fra, til) { const ud = new Float32Array(til - fra); for (let i = fra; i < til; i++) ud[i - fra] = ring[i % RING]; return ud; }
+function til16k(buf, rate) {
+  if (rate === RATE) return Float32Array.from(buf);
+  const f = rate / RATE, n = Math.floor(buf.length / f), ud = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * f), b = Math.max(a + 1, Math.floor((i + 1) * f)); let s = 0; for (let j = a; j < b; j++) s += buf[j]; ud[i] = s / (b - a); }
+  return ud;
+}
+function nyLyd(buf, rate) {
+  const x = til16k(buf, rate), nu = Date.now();
+  skriv(x);
+  let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+  const rms = Math.sqrt(s / x.length);
+  if (!vadKlar && rms > .01) sidstTale = nu;
+  if (taleAktiv) sidstTale = nu;
+  /* ringen lyser svagt op med stemmerne – den bevæger sig ikke */
+  lys += ((taleAktiv ? Math.min(1, Math.max(0, (20 * Math.log10(rms + 1e-6) + 50) / 35)) : 0) - lys) * .35;
+  if (nu - lysTid > 90) { lysTid = nu; $("rund").style.setProperty("--lys", lys.toFixed(2)); }
+  if (lydTr) lydTr.postMessage({ type: "lyd", lyd: x }, [x.buffer]);
+  if (ytring && abs - ytring.sendt >= 1.2 * RATE) bestil(ytring, false);
+}
+
+/* ================= TALE: ytringer klippes efter VAD og sendes til tale-tråden ================= */
+let ytring = null, ytrNr = 0, taleOptaget = false, taleSendt = 0, taleKoe = null;
+const ytringer = new Map();
+function vadSkift(aktiv, pos) {
+  taleAktiv = aktiv; $("lyd").classList.toggle("on", aktiv);
+  if (aktiv) {
+    sidstTale = Date.now();
+    const start = Math.max(pos - 5000, abs - RING + 1, 0);
+    ytring = { id: ++ytrNr, start, slut: null, sendt: start, fundet: new Set() };
+    ytringer.set(ytring.id, ytring); if (ytringer.size > 6) ytringer.delete(ytringer.keys().next().value);
+  } else if (ytring) { ytring.slut = pos; bestil(ytring, true); ytring = null; }
+}
+function bestil(y, endelig) {
+  if (!taleKlar) return;
+  if (taleOptaget && Date.now() - taleSendt > 20000) taleOptaget = false;
+  if (taleOptaget) { if (endelig || !taleKoe || !taleKoe.endelig) taleKoe = { y, endelig }; return; }
+  const til = endelig ? y.slut : abs, fra = Math.max(y.start, til - (endelig ? 10 : 6) * RATE, abs - RING + 1, 0);
+  y.sendt = til;
+  if (til - fra < .4 * RATE) return;
+  taleOptaget = true; taleSendt = Date.now();
+  const lyd = udsnit(fra, til);
+  taleTr.postMessage({ type: "tekst", id: y.id, lyd }, [lyd.buffer]);
+  /* meget lange ytringer (fx en film uden pauser) deles, så de samme ord kan give stemning igen */
+  if (!endelig && y === ytring && abs - y.start > 20 * RATE) { ytring = { id: ++ytrNr, start: abs, slut: null, sendt: abs, fundet: new Set() }; ytringer.set(ytring.id, ytring); }
+}
+function naesteTale() { if (taleKoe && !taleOptaget) { const k = taleKoe; taleKoe = null; bestil(k.y, k.endelig); } }
+function tekstKom(d) {
+  taleOptaget = false; taleTider.push(d.ms); if (taleTider.length > 6) taleTider.shift(); oererStatus();
+  const y = ytringer.get(d.id);
+  if (d.tekst) {
+    sidstTale = Date.now(); visHoert(d.tekst);
+    const f = y && forstaa(d.tekst, y.fundet);
+    if (f) { ringLys(); foreslaa(f.ny, f.vaegt, f.ekstra); }
+  }
+  naesteTale();
+}
+function lyde(s) {
+  let bedst = null;
+  for (const k in LYDE) { const [ny, vaegt, graense, ekstra] = LYDE[k]; if (s[k] >= graense && (!bedst || vaegt > bedst.vaegt || (vaegt === bedst.vaegt && s[k] > bedst.s))) bedst = { k, ny, vaegt, ekstra, s: s[k] }; }
+  if (VIS_HOERT) { const top = Object.entries(s).sort((a, b) => b[1] - a[1])[0]; sidstLyd = top[0] + " " + top[1].toFixed(2); }
+  if (bedst) { sidstTale = Date.now(); logg("LYD " + bedst.k + " " + bedst.s.toFixed(2)); foreslaa(bedst.ny, bedst.vaegt, bedst.ekstra); }
+}
+
+/* ================= MIKROFONEN ================= */
+function status(t, kl) { $("status").textContent = t; $("status").className = "status" + (kl ? " " + kl : ""); }
+function knap(v) { $("mic").classList.toggle("lytter", v); $("mic").textContent = v ? "💅" : "🎤"; $("mic").setAttribute("aria-label", v ? "Stop lytning" : "Start lytning"); }
+function nulstilLyd() { abs = 0; ytring = null; taleAktiv = false; taleKoe = null; if (lydTr) lydTr.postMessage({ type: "nulstil" }); }
+async function startMikrofon() {
+  strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
+  try { ctx = new AudioContext({ sampleRate: RATE }); } catch (e) { ctx = new AudioContext(); }
+  const kilde = ctx.createMediaStreamSource(strom), stille = ctx.createGain();
+  proc = ctx.createScriptProcessor(2048, 1, 1); stille.gain.value = 0;
+  proc.onaudioprocess = e => { if (skalLytte) nyLyd(e.inputBuffer.getChannelData(0), ctx.sampleRate); };
   kilde.connect(proc); proc.connect(stille); stille.connect(ctx.destination);
 }
-function stopLyd() { try { proc && proc.disconnect(); } catch (e) {} try { strom && strom.getTracks().forEach(t => t.stop()); } catch (e) {} try { ctx && ctx.close(); } catch (e) {} proc = strom = ctx = analyser = null; taltSidenSendt = 0; }
+function stopMikrofon() {
+  try { proc && proc.disconnect(); } catch (e) {} try { strom && strom.getTracks().forEach(t => t.stop()); } catch (e) {} try { ctx && ctx.close(); } catch (e) {}
+  proc = strom = ctx = null;
+}
 const kanLytte = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 if (!kanLytte) { status("Åbn siden i Chrome", "fejl"); $("mic").disabled = true; }
 $("mic").addEventListener("click", async () => {
-  if (!kanLytte) return;
-  if (skalLytte) { skalLytte = false; stopLyd(); saet(false); status("Stoppet. Tryk for at lytte igen"); return; }
+  if (skalLytte) { skalLytte = false; stopMikrofon(); knap(false); $("lyd").classList.remove("on"); status("Stoppet. Tryk for at lytte igen"); return; }
   status("Starter mikrofonen…");
-  try { await startLyd(); }
+  try { await startMikrofon(); }
   catch (e) { status("Mikrofonen er ikke tilladt", "fejl"); $("hint").textContent = "Tryk på hængelåsen ved adressen i Chrome → Tilladelser → Mikrofon → Tillad. Genindlæs bagefter."; return; }
-  skalLytte = true; sidstTale = Date.now(); saet(true); requestAnimationFrame(pulsLoop);
-  if (aiKlar) aiStatus(); else status("Lytter… (lyd-stemning)", "ok");
-  startAI();
+  nulstilLyd(); skalLytte = true; sidstTale = Date.now(); knap(true); startOerer(); oererStatus();
+  if (!lydTr || !taleKlar) status("Lytter… henter AI-ørerne", "ok");
   if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !skalLytte) return;
   if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
   if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
-  requestAnimationFrame(pulsLoop);
 });
-/* test: ?test=<lydfil> afspiller en lydfil gennem samme vej som mikrofonen. ?test=… eller ?hoert=1 viser, hvad AI'en hørte (kun til test) */
-if (/[?&](test|hoert)=/.test(location.search)) { window.__testLog = []; const gl = lyt, diag = "(" + (window.crossOriginIsolated ? "flere kerner tilladt" : "én kerne") + ", " + (navigator.hardwareConcurrency || "?") + " cpu) "; lyt = (k, t) => { window.__testLog.push(t); $("hint").textContent = "Hørt " + diag + ": " + window.__testLog.slice(-3).join(" | "); gl(k, t); }; }
+
+/* ================= TEST: ?test=<lydfil> spiller en lydfil gennem ørerne; ?hoert=1 viser, hvad AI'en hørte ================= */
+const PARAM = new URLSearchParams(location.search), VIS_HOERT = PARAM.has("test") || PARAM.has("hoert"), hoert = [];
+let sidstLyd = "";
+window.__log = [];
+function logg(t) { window.__log.push([Math.round(performance.now()) / 1000, t]); }
+function visHoert(tekst) { if (!VIS_HOERT) return; hoert.push(tekst); $("hint").textContent = "Hørt: " + hoert.slice(-3).join(" | ") + (sidstLyd ? " · Lyd: " + sidstLyd : ""); }
 (async () => {
-  const url = new URLSearchParams(location.search).get("test"); if (!url) return;
-  let lyd; try { status("Test: henter lydfil…"); const ab = await (await fetch(url)).arrayBuffer(); lyd = await new AudioContext().decodeAudioData(ab); }
-  catch (e) { status("Test: lydfilen kunne ikke hentes: " + e.message, "fejl"); return; }
-  const data = lyd.getChannelData(0); nyRing(lyd.sampleRate); skalLytte = true; sidstTale = Date.now(); startAI();
-  for (let i = 0; i + RAMME <= data.length; i += RAMME) { rammeLyd(data.subarray(i, i + RAMME)); await new Promise(r => setTimeout(r, RAMME / rate * 1000)); }
+  const url = PARAM.get("test"); if (!url) return;
+  let data;
+  try { status("Test: henter lydfil…"); const ab = await (await fetch(url)).arrayBuffer(); data = (await new OfflineAudioContext(1, RATE, RATE).decodeAudioData(ab)).getChannelData(0); }
+  catch (e) { status("Test: lydfilen kunne ikke hentes", "fejl"); return; }
+  nulstilLyd(); skalLytte = true; sidstTale = Date.now(); startOerer(); oererStatus();
+  while (!(vadKlar || lydFejl) || !(taleKlar || taleFejl)) await vent(200);
+  for (let i = 0; i + 2048 <= data.length && skalLytte; i += 2048) { nyLyd(data.subarray(i, i + 2048), RATE); await vent(128); }
 })();
 
-/* --- fuldskærm og lås --- */
+/* ================= FULDSKÆRM OG LÅS ================= */
 const LS = { kode: "lyttesass-kode", bio: "lyttesass-bio" };
 const lsG = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsS = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-async function hash(t) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("lyttesass:" + t)); return b64(d); }
+async function hash(t) { return b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("lyttesass:" + t))); }
 const kanBio = !!(window.PublicKeyCredential && navigator.credentials);
-let nyKode = "";
 function tastatur(el, onTal) {
-  el.textContent = "";
-  ["1","2","3","4","5","6","7","8","9","","0","⌫"].forEach(t => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; if (!t) b.style.visibility = "hidden"; b.onclick = () => onTal(t); el.append(b); });
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].forEach(t => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; if (!t) b.style.visibility = "hidden"; b.onclick = () => onTal(t); el.append(b); });
 }
 function prikker(el, n) { [...el.children].forEach((x, i) => x.classList.toggle("on", i < n)); }
+let nyKode = "";
 function opsaet() {
-  nyKode = ""; prikker($("prikker2"), 0); $("opsaet-ok").disabled = true;
+  nyKode = ""; prikker($("prikker2"), 0); $("opsaet-ok").disabled = !lsG(LS.kode);
   $("bio-svar").textContent = lsG(LS.bio) ? "Fingeraftryk/ansigt er sat op ✓" : kanBio ? "" : "Fingeraftryk virker ikke i denne browser. Brug koden.";
   $("bio-opsaet").hidden = !kanBio;
   $("opsaet-slor").hidden = false;
@@ -517,14 +628,14 @@ tastatur($("tastatur2"), t => { if (t === "⌫") nyKode = nyKode.slice(0, -1); e
 $("bio-opsaet").onclick = async () => {
   try {
     const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "Lytte-Sass" }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "Lytte-Sass lås", displayName: "Lytte-Sass lås" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" }, timeout: 60000 } });
-    lsS(LS.bio, b64(c.rawId)); $("bio-svar").textContent = "Fingeraftryk/ansigt er sat op ✓";
+    lsS(LS.bio, b64(c.rawId)); $("bio-svar").textContent = "Fingeraftryk/ansigt er sat op ✓"; $("opsaet-ok").disabled = false;
   } catch (e) { $("bio-svar").textContent = "Det lykkedes ikke. Du kan bruge koden i stedet."; }
 };
 $("opsaet-luk").onclick = () => { $("opsaet-slor").hidden = true; };
 $("opsaet-ok").onclick = async () => { if (nyKode.length === 4) lsS(LS.kode, await hash(nyKode)); $("opsaet-slor").hidden = true; laas(); };
 function laas() {
   document.body.classList.add("laast");
-  const d = document.documentElement; (d.requestFullscreen ? d.requestFullscreen({ navigationUI: "hide" }) : Promise.reject()).catch(() => {});
+  const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
   try { history.pushState({ laast: 1 }, ""); } catch (e) {}
   if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
 }
@@ -533,14 +644,14 @@ $("laas").onclick = () => { if (lsG(LS.kode) || lsG(LS.bio)) laas(); else opsaet
 $("laas").addEventListener("contextmenu", e => { e.preventDefault(); opsaet(); });
 addEventListener("popstate", () => { if (document.body.classList.contains("laast")) { try { history.pushState({ laast: 1 }, ""); } catch (e) {} } });
 document.addEventListener("contextmenu", e => { if (document.body.classList.contains("laast")) e.preventDefault(); });
+/* lås op: tryk 3 gange inden for 1,5 sek. på 🔒 i hjørnet, eller hold fingeren på den i 1,2 sek. */
 let tryk = [], holdUr = null;
-function trykLaas(e) {
-  if (e) e.preventDefault();
+$("hjoerne").addEventListener("click", e => {
+  e.preventDefault();
   const nu = Date.now(); tryk = tryk.filter(t => nu - t < 1500); tryk.push(nu);
   $("hjoerne").classList.add("holder"); setTimeout(() => $("hjoerne").classList.remove("holder"), 150);
   if (tryk.length >= 3) { tryk = []; visKode(); }
-}
-$("hjoerne").addEventListener("click", trykLaas);
+});
 $("hjoerne").addEventListener("touchstart", () => { clearTimeout(holdUr); holdUr = setTimeout(visKode, 1200); }, { passive: true });
 ["touchend", "touchcancel"].forEach(t => $("hjoerne").addEventListener(t, () => clearTimeout(holdUr)));
 let indtastet = "", forsoeg = 0;
@@ -559,24 +670,31 @@ $("bio").onclick = async () => {
 tastatur($("tastatur"), async t => {
   if (t === "⌫") indtastet = indtastet.slice(0, -1); else if (indtastet.length < 4) indtastet += t;
   prikker($("prikker"), indtastet.length);
-  if (indtastet.length === 4) {
-    if (await hash(indtastet) === lsG(LS.kode)) { forsoeg = 0; laasOp(); }
-    else { forsoeg++; indtastet = ""; setTimeout(() => prikker($("prikker"), 0), 250); $("kode-fejl").textContent = forsoeg >= 5 ? "Forkert kode. Vent 30 sekunder." : "Forkert kode."; $("kode-fejl").hidden = false; if (forsoeg >= 5) { $("tastatur").style.pointerEvents = "none"; setTimeout(() => { $("tastatur").style.pointerEvents = ""; forsoeg = 0; }, 30000); } }
-  }
+  if (indtastet.length < 4) return;
+  if (await hash(indtastet) === lsG(LS.kode)) { forsoeg = 0; laasOp(); return; }
+  forsoeg++; indtastet = ""; setTimeout(() => prikker($("prikker"), 0), 250);
+  $("kode-fejl").textContent = forsoeg >= 5 ? "Forkert kode. Vent 30 sekunder." : "Forkert kode."; $("kode-fejl").hidden = false;
+  if (forsoeg >= 5) { $("tastatur").style.pointerEvents = "none"; setTimeout(() => { $("tastatur").style.pointerEvents = ""; forsoeg = 0; }, 30000); }
 });
 $("kode-luk").onclick = () => { $("kode-slor").hidden = true; };
 
-/* --- Notér: gemmes på telefonen, kan kopieres til Claude --- */
+/* ================= NOTÉR: gemmes på telefonen og kan kopieres til Claude ================= */
 let noter = []; try { noter = JSON.parse(localStorage.getItem("lyttesass-noter") || "[]"); } catch (e) {}
-const gem = () => { try { localStorage.setItem("lyttesass-noter", JSON.stringify(noter)); } catch (e) {} };
-function tegn() {
+const gemNoter = () => { try { localStorage.setItem("lyttesass-noter", JSON.stringify(noter)); } catch (e) {} };
+function tegnNoter() {
   const ul = $("note-liste"); ul.textContent = "";
-  noter.slice().reverse().forEach(n => { const li = document.createElement("li"); const sm = document.createElement("small"); sm.textContent = new Date(n.tid).toLocaleString("da-DK", { dateStyle: "short", timeStyle: "short" }); const tx = document.createElement("div"); tx.className = "tx"; tx.textContent = n.tekst; const sl = document.createElement("div"); sl.className = "sl"; const b = document.createElement("button"); b.type = "button"; b.textContent = "Slet"; b.onclick = () => { if (b.dataset.k) { noter = noter.filter(x => x.tid !== n.tid); gem(); tegn(); } else { b.dataset.k = "1"; b.textContent = "Tryk igen for at slette"; } }; sl.append(b); li.append(sm, tx, sl); ul.append(li); });
+  noter.slice().reverse().forEach(n => {
+    const li = document.createElement("li"), sm = document.createElement("small"), tx = document.createElement("div"), sl = document.createElement("div"), b = document.createElement("button");
+    sm.textContent = new Date(n.tid).toLocaleString("da-DK", { dateStyle: "short", timeStyle: "short" });
+    tx.className = "tx"; tx.textContent = n.tekst; sl.className = "sl"; b.type = "button"; b.textContent = "Slet";
+    b.onclick = () => { if (b.dataset.k) { noter = noter.filter(x => x.tid !== n.tid); gemNoter(); tegnNoter(); } else { b.dataset.k = "1"; b.textContent = "Tryk igen for at slette"; } };
+    sl.append(b); li.append(sm, tx, sl); ul.append(li);
+  });
 }
-$("noter-aaben").onclick = () => { $("noter-slor").hidden = false; tegn(); };
+$("noter-aaben").onclick = () => { $("noter-slor").hidden = false; tegnNoter(); };
 $("noter-luk").onclick = () => { $("noter-slor").hidden = true; };
 $("noter-slor").addEventListener("click", e => { if (e.target === $("noter-slor")) $("noter-slor").hidden = true; });
-$("note-tilfoej").onclick = () => { const t = $("note-tekst").value.trim(); if (!t) return; noter.push({ tekst: t, tid: Date.now() }); $("note-tekst").value = ""; gem(); tegn(); };
+$("note-tilfoej").onclick = () => { const t = $("note-tekst").value.trim(); if (!t) return; noter.push({ tekst: t, tid: Date.now() }); $("note-tekst").value = ""; gemNoter(); tegnNoter(); };
 $("note-kopi").onclick = () => { const t = noter.map(n => "- " + n.tekst).join("\n"); if (!t) return; navigator.clipboard.writeText("Noter fra Lytte-Sass:\n" + t).then(() => { $("note-kopi").textContent = "Kopieret ✓"; }, () => {}); };
 </script>
 </body>
