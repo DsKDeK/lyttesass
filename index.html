@@ -180,8 +180,9 @@ let nuStemning = "hvile", nuVaegt = 0, visesSiden = 0, sidstStemning = 0, sidstT
 
 function saetAnsigt(tegn) {
   const a = $("ansigt"); if (a.textContent === tegn) return;
-  a.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.82)", opacity: .25 }], { duration: 110, easing: "ease-in" }).onfinish = () => {
-    a.textContent = tegn; a.animate([{ transform: "scale(.82)", opacity: .25 }, { transform: "scale(1.06)", opacity: 1 }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
+  /* skift med et lille tegnefilms-klem og pop (uden at blive mørk/gennemsigtig) */
+  a.animate([{ transform: "scale(1)" }, { transform: "scale(1.12,.74)" }], { duration: 100, easing: "ease-in" }).onfinish = () => {
+    a.textContent = tegn; a.animate([{ transform: "scale(.84,1.14)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 280, easing: "ease-out" });
   };
 }
 function tilbehoer(tegn) { const t = $("hat"); if (t.textContent === (tegn || "")) return; t.textContent = tegn || ""; if (tegn) t.animate([{ transform: "translateY(-30%) scale(.6)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1 }], { duration: 300, easing: "ease-out" }); }
