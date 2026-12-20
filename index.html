@@ -87,7 +87,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
     <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
   </select></div>
   <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 14</b></p>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 15</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -138,9 +138,10 @@ function flyv(kombi) {
   e.style.setProperty("--vej", -(d + str * 1.1 * linjer.length + 20) + "px");
   $("scene").append(e); setTimeout(() => e.remove(), TAKT + 200);
 }
+/* kø: nye kombier fra det, der lige er sagt, kommer forrest; ældre falder bagud og ud */
 const koe = []; let koeUr = null;
 function koer() { if (!koe.length) { koeUr = null; return; } sidstVist = Date.now(); flyv(koe.shift()); koeUr = setTimeout(koer, TAKT); }
-function vis(k) { koe.push(...k); while (koe.length > 8) koe.shift(); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
+function vis(k, fyld) { if (fyld) koe.push(...k); else koe.unshift(...k); koe.length = Math.min(koe.length, 6); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
 
 /* --- nøgleord: hvert ord, der bliver sagt, fyrer sine egne kombier --- */
 const NOEGLE = JSON.parse(document.getElementById("noegle").textContent);
@@ -164,12 +165,12 @@ setInterval(() => {
   if (!skalLytte || !minde.length || koe.length) return;
   if (!(taler || nu - sidstLyd < 3500) || nu - sidstVist < TAKT) return;
   const nyeste = minde.slice(-6), x = nyeste[Math.floor(Math.pow(Math.random(), .6) * nyeste.length)];
-  vis([traek(x.m.kombier)]);
+  vis([traek(x.m.kombier)], true);
 }, 260);
 function lyt(noegle, tekst, slut) {
   if (!fyret.has(noegle)) fyret.set(noegle, new Set());
   const set = fyret.get(noegle), nye = [];
-  fund(tekst).forEach(m => { minde.push({ tid: Date.now(), m }); if (!set.has(m.navn)) { set.add(m.navn); nye.push(traek(m.kombier), traek(m.kombier)); } });
+  fund(tekst).forEach(m => { minde.push({ tid: Date.now(), m }); if (!set.has(m.navn)) { set.add(m.navn); nye.push(traek(m.kombier)); } });
   const ord = (String(tekst).match(/[\p{L}\d]+/gu) || []).length;
   if (ord - (set.ord || 0) >= 3) { set.ord = ord; if (!nye.length) nye.push(traek(ALLE)); }
   if (slut && !nye.length && !set.size && tekst.trim()) nye.push(traek(ALLE), traek(ALLE));
