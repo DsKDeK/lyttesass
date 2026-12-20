@@ -2,6 +2,14 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
+<script>
+/* Gør siden «cross-origin isolated» via coi.js, så AI'en må bruge flere processorkerner. Genindlæser én gang første gang. */
+if (!window.crossOriginIsolated && window.isSecureContext && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("coi.js").then(() => navigator.serviceWorker.ready).then(() => {
+    if (!window.crossOriginIsolated && !sessionStorage.getItem("coi")) { sessionStorage.setItem("coi", "1"); location.reload(); }
+  }).catch(() => {});
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lytte-Sass</title>
 <meta name="theme-color" content="#120a1c">
@@ -26,6 +34,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 .rund{position:fixed;left:50%;top:66px;transform:translateX(-50%);width:var(--d);height:var(--d);--d:min(84vw,calc(100vh - 510px),440px);border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#2a1238,#0b0612 75%);box-shadow:0 0 0 6px #2a1a35,0 0 0 7px #4a2a5c,0 0 50px rgba(255,95,168,.28);pointer-events:none}
 body.laast{background:#000}
 .figur{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;animation:svaev 3.2s ease-in-out infinite}
+.puls{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:translateY(calc(var(--n,0) * -4%)) scale(calc(1 + var(--n,0) * .1))}
 .ansigt,.hat,.haand,.zzz{font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;line-height:1;position:absolute}
 .ansigt{font-size:calc(var(--d) * .56);filter:drop-shadow(0 8px 24px rgba(255,95,168,.35))}
 .hat{font-size:calc(var(--d) * .26);top:6%}
@@ -83,7 +92,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
   <span class="tael" id="tael">0 skift</span>
   <button class="noter-btn" id="noter-aaben" type="button">Notér</button>
 </header>
-<div class="rund" id="rund" aria-hidden="true"><div class="figur" id="figur"><span class="hat" id="hat"></span><span class="ansigt" id="ansigt">🙂</span><span class="haand" id="haand"></span></div></div>
+<div class="rund" id="rund" aria-hidden="true"><div class="figur" id="figur"><div class="puls" id="puls"><span class="hat" id="hat"></span><span class="ansigt" id="ansigt">😏</span><span class="haand" id="haand"></span></div></div></div>
 <div class="panel">
   <div class="status" id="status" role="status">Tryk for at starte</div>
   <button class="mic" id="mic" type="button" aria-label="Start lytning">🎤</button>
@@ -92,7 +101,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
     <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
   </select></div>
   <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. Første gang hentes AI-ørerne (ca. 100 MB – brug wifi). «Fuldskærm og lås» viser kun emojien. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 23</b></p>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. Første gang hentes AI-ørerne (ca. 100 MB – brug wifi). «Fuldskærm og lås» viser kun emojien. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 24</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -132,13 +141,25 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
 "use strict";
 const $ = id => document.getElementById(id);
 let antal = 0;
-/* --- STEMNINGS-EMOJIEN: én emoji i midten, der følger stemningen i det, der bliver sagt --- */
+/* ================= STEMNINGS-EMOJIEN =================
+   Én sassy emoji i midten af den runde skærm.
+   - Lyd (med det samme): emojien bevæger sig i takt med stemmerne, griner med, når nogen griner, og spærrer øjnene op ved høje udbrud.
+   - Ord (Whisper-AI, 1–3 sek. efter): nøgleordene bestemmer, hvilken stemning den viser.
+   - Sass hele tiden: kigger på neglene, laver hår-flip, ruller med øjnene, nipper til te og smasker – også når der ikke sker noget. */
 const ANSIGTER = {
-  rolig: ["🙂", "😌", "🙂", "😊"], glad: ["😀", "😁", "😊", "😄"], griner: ["😂", "🤣", "😆"], fnis: ["🤭", "😆"], fjollet: ["🤪", "😜", "😝"],
-  trist: ["🥹", "😢", "😭"], sur: ["😤", "😠", "😒"], chok: ["😱", "😳", "🤯", "😮"], forelsket: ["😍", "🥰", "😚"], sod: ["🥺", "🥹"],
-  sassy: ["😏", "😌", "💁‍♀️"], cool: ["😎"], tvivl: ["🤔", "🧐", "🤨"], klog: ["🤓", "🧐"], nysgerrig: ["👀", "🤭", "🧐"],
-  traet: ["🥱", "😪"], sover: ["😴"], fest: ["🥳"], pinlig: ["🫣", "😳", "😅"], stolt: ["🤩", "🥹"], sulten: ["😋"],
-  klovn: ["🤡"], cowboy: ["🤠"], vaagner: ["😮"]
+  hvile: ["😏", "😌", "😏", "🫦"], lytter: ["👀", "🤨", "😏", "🧐"], vaagner: ["😮"], sover: ["😴"],
+  glad: ["😁", "😄", "🥳"], griner: ["😂", "🤣", "😆"], fnis: ["🤭", "😆"], fjollet: ["🤪", "😜"],
+  trist: ["🥹", "😢", "😭"], sur: ["😤", "😒", "🙄"], chok: ["😱", "🤯", "😳", "🫢"], forelsket: ["😍", "🥰", "😚"], sod: ["🥺", "🥹"],
+  sassy: ["😏", "💁‍♀️", "😌", "🫦"], cool: ["😎"], tvivl: ["🤨", "🧐", "🤔"], klog: ["🤓", "🧐"], nysgerrig: ["👀", "🫢", "🤭"],
+  traet: ["🥱", "😮‍💨"], keder: ["🙄", "😮‍💨"], fest: ["🥳", "🤩"], pinlig: ["🫣", "😅", "😳"], stolt: ["🤩", "😌"], sulten: ["😋"],
+  klovn: ["🤡"], cowboy: ["🤠"]
+};
+/* sass-krydderi: de sassy bevægelser, hver stemning kan få oveni */
+const KRYDDERI = {
+  hvile: ["negle", "harflip", "oejenrul", "te", "blink", "smask", "sloejfe"], lytter: ["te", "te", "oejenrul", "blink"],
+  glad: ["negle", "klap", "harflip"], griner: ["klap", "hop"], fnis: ["te", "blink"], sassy: ["negle", "harflip", "oejenrul", "smask"],
+  cool: ["negle", "blink"], stolt: ["klap", "negle"], fest: ["hop", "klap"], nysgerrig: ["te", "te", "blink"], tvivl: ["oejenrul"],
+  sur: ["oejenrul"], keder: ["negle", "oejenrul"], chok: ["ryst"], forelsket: ["blink", "smask"], fjollet: ["hop"]
 };
 const STEMNING_DATA = JSON.parse(document.getElementById("stemning").textContent);
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -151,39 +172,49 @@ const TONE = [
   [/(^|\s)(haha+|hihi|lol|griner)(\s|$)/u, "griner"]
 ];
 const tilf = a => a[Math.floor(Math.random() * a.length)];
-/* Stemning: den nyeste tydelige følelse vinder. En emoji bliver mindst 3 sek.; kommer der noget nyt imens, venter det
-   og vises bagefter – kun de stærkeste følelser (grin, chok, gråd, vrede) må tage over efter 1,5 sek.
-   Emner (vægt 1) må kun skifte, når den er rolig. Efter 12 sek. uden ny følelse bliver den rolig; efter 30 sek. uden tale sover den. */
-const MIN_HOLD = 3000, HURTIG_HOLD = 1500, ROLIG_EFTER = 12000, SOV_EFTER = 30000, VENT_MAX = 5000;
-let nuStemning = "rolig", nuVaegt = 0, visesSiden = 0, sidstStemning = 0, sidstTale = 0, sidstBevaeg = 0, venter = null;
+/* Tider: et ansigt bliver mindst 1,8 sek.; grin og chok må tage over efter 0,8 sek.
+   Uden ny stemning i 8 sek. går den tilbage til sin sassy hvile; efter 30 sek. helt uden stemmer sover den. */
+const MIN_HOLD = 1800, HURTIG_HOLD = 800, TIL_HVILE = 8000, SOV_EFTER = 30000, VENT_MAX = 4000, KRYDDER_PAUSE = 3800;
+const ROLIGE = ["hvile", "lytter", "vaagner"];
+let nuStemning = "hvile", nuVaegt = 0, visesSiden = 0, sidstStemning = 0, sidstTale = 0, sidstStemme = 0, sidstKrydderi = 0, sidstOrdStemning = 0, venter = null, grundAnsigt = "😏";
+
 function saetAnsigt(tegn) {
   const a = $("ansigt"); if (a.textContent === tegn) return;
-  a.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.82)", opacity: .25 }], { duration: 120, easing: "ease-in" }).onfinish = () => {
-    a.textContent = tegn; a.animate([{ transform: "scale(.82)", opacity: .25 }, { transform: "scale(1.06)", opacity: 1 }, { transform: "scale(1)" }], { duration: 280, easing: "ease-out" });
+  a.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.82)", opacity: .25 }], { duration: 110, easing: "ease-in" }).onfinish = () => {
+    a.textContent = tegn; a.animate([{ transform: "scale(.82)", opacity: .25 }, { transform: "scale(1.06)", opacity: 1 }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
   };
 }
 function tilbehoer(tegn) { const t = $("hat"); if (t.textContent === (tegn || "")) return; t.textContent = tegn || ""; if (tegn) t.animate([{ transform: "translateY(-30%) scale(.6)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1 }], { duration: 300, easing: "ease-out" }); }
-function haand(tegn, bev) { const h = $("haand"); h.getAnimations().forEach(x => x.cancel()); h.textContent = tegn; h.animate(bev, { duration: 1600, easing: "ease-in-out" }).onfinish = () => { h.textContent = ""; }; }
+function haand(tegn, bev, ms) { const h = $("haand"); h.getAnimations().forEach(x => x.cancel()); h.textContent = tegn; h.animate(bev, { duration: ms || 1600, easing: "ease-in-out" }).onfinish = () => { h.textContent = ""; }; }
+function figurBev(kf, ms) { $("figur").animate(kf, { duration: ms || 900, easing: "ease-in-out" }); }
+/* et kort sassy ansigt, som bagefter går tilbage til det ansigt, stemningen har */
+function kortAnsigt(tegn, ms) { saetAnsigt(tegn); setTimeout(() => { if ($("ansigt").textContent === tegn && tegn !== grundAnsigt) saetAnsigt(grundAnsigt); }, ms); }
 const BEVAEG = {
   klap: () => haand("👏", [{ transform: "scale(1)" }, { transform: "scale(.75)" }, { transform: "scale(1.1)" }, { transform: "scale(.75)" }, { transform: "scale(1.1)" }, { transform: "scale(.75)" }, { transform: "scale(1)" }]),
-  negle: () => haand("💅", [{ transform: "rotate(0)" }, { transform: "rotate(-18deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(0)" }]),
+  negle: () => { kortAnsigt("😌", 1800); haand("💅", [{ transform: "rotate(0)" }, { transform: "rotate(-18deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(0)" }], 1800); },
   te: () => haand("🧋", [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-30%,-25%) rotate(-25deg)" }, { transform: "translate(-30%,-25%) rotate(-25deg)" }, { transform: "translate(0,0) rotate(0)" }]),
-  harflip: () => { saetAnsigt("💁‍♀️"); $("figur").animate([{ transform: "rotate(0)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(0)" }], { duration: 900, easing: "ease-in-out" }); },
-  oejenrul: () => { saetAnsigt("🙄"); $("figur").animate([{ transform: "translateY(0)" }, { transform: "translateY(-6%) rotate(-6deg)" }, { transform: "translateY(0)" }], { duration: 900, easing: "ease-in-out" }); },
-  blink: () => { const foer = $("ansigt").textContent; saetAnsigt("😉"); setTimeout(() => { if ($("ansigt").textContent === "😉") saetAnsigt(foer === "😉" ? "😊" : foer); }, 900); },
+  harflip: () => { kortAnsigt("💁‍♀️", 1500); figurBev([{ transform: "rotate(0)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(0)" }]); },
+  oejenrul: () => { kortAnsigt("🙄", 1400); figurBev([{ transform: "translateY(0)" }, { transform: "translateY(-6%) rotate(-6deg)" }, { transform: "translateY(0)" }]); },
+  blink: () => kortAnsigt("😉", 900),
+  smask: () => { kortAnsigt(tilf(["😗", "😚"]), 1000); haand("🤌", [{ transform: "scale(.8)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], 1000); },
+  hop: () => figurBev([{ transform: "translateY(0)" }, { transform: "translateY(-10%)" }, { transform: "translateY(0)" }, { transform: "translateY(-6%)" }, { transform: "translateY(0)" }], 800),
+  ryst: () => figurBev([{ transform: "translateX(0)" }, { transform: "translateX(-5%)" }, { transform: "translateX(5%)" }, { transform: "translateX(-4%)" }, { transform: "translateX(0)" }], 500),
   krone: () => tilbehoer("👑"), sloejfe: () => tilbehoer("🎀"), festhat: () => tilbehoer("🎉")
 };
 const PAA_HOVEDET = ["krone", "sloejfe", "festhat"];
+function krydder(st) { const valg = KRYDDERI[st]; if (!valg) return; sidstKrydderi = Date.now(); BEVAEG[tilf(valg)](); }
 function visStemning(st, ekstra, nu, vaegt) {
   nuStemning = st; nuVaegt = vaegt || 0; visesSiden = nu;
   if (!PAA_HOVEDET.includes(ekstra)) tilbehoer("");
-  saetAnsigt(tilf(ANSIGTER[st] || ANSIGTER.rolig));
-  if (ekstra && BEVAEG[ekstra]) { sidstBevaeg = nu; setTimeout(BEVAEG[ekstra], 320); }
+  grundAnsigt = tilf(ANSIGTER[st] || ANSIGTER.hvile); saetAnsigt(grundAnsigt);
+  if (ekstra && BEVAEG[ekstra]) { sidstKrydderi = nu; setTimeout(BEVAEG[ekstra], 450); }
+  else if (KRYDDERI[st] && Math.random() < .55) { sidstKrydderi = nu; setTimeout(() => krydder(st), 700); }
   antal++; $("tael").textContent = antal + " skift";
 }
-/* ny tekst: hvert fund tæller kun én gang pr. sætning, så stemningen ikke hopper, mens sætningen vokser */
+function foreslaa(f, nu) { if (!venter || f.vaegt >= venter.vaegt) venter = { ...f, tid: nu }; vaelg(nu); }
+/* ny tekst fra AI'en: hvert fund tæller kun én gang pr. tekststykke */
 let lyt = function (noegle, tekst) {
-  const nu = Date.now(); sidstTale = nu; puls();
+  const nu = Date.now(); sidstTale = nu;
   if (nuStemning === "sover") visStemning("vaagner", "", nu, 0);
   const t = " " + String(tekst).toLowerCase().replace(/[.,!?;:"()]/g, " ") + " ";
   const set = set_for(noegle); let bedst = null;
@@ -196,44 +227,49 @@ let lyt = function (noegle, tekst) {
     }
   }
   if (!bedst && !set.size) for (const [rx, st] of TONE) if (rx.test(t)) { set.add(st); bedst = { stemning: st, ekstra: "", vaegt: 2 }; break; }
-  if (bedst && (!venter || bedst.vaegt >= venter.vaegt)) venter = { ...bedst, tid: nu };
-  vaelg(nu);
+  if (bedst) { sidstOrdStemning = nu; ringLys(); foreslaa(bedst, nu); }
 };
 const saetninger = new Map();
 function set_for(noegle) { if (!saetninger.has(noegle)) { saetninger.set(noegle, new Set()); if (saetninger.size > 30) saetninger.delete(saetninger.keys().next().value); } return saetninger.get(noegle); }
 function vaelg(nu) {
   if (!venter) return;
   if (nu - venter.tid > VENT_MAX) { venter = null; return; }
-  const v = venter, holdt = nu - visesSiden, roligNu = nuStemning === "rolig" || nuStemning === "vaagner";
+  const v = venter, holdt = nu - visesSiden, roligNu = ROLIGE.includes(nuStemning);
   if (v.vaegt < 2 && !roligNu) { venter = null; return; }
   if (v.stemning === nuStemning) {
     sidstStemning = nu; venter = null;
-    if (v.ekstra && !PAA_HOVEDET.includes(v.ekstra) && nu - sidstBevaeg > 5000 && BEVAEG[v.ekstra]) { sidstBevaeg = nu; BEVAEG[v.ekstra](); }
+    if (nu - sidstKrydderi > 2500) { if (v.ekstra && BEVAEG[v.ekstra] && !PAA_HOVEDET.includes(v.ekstra)) { sidstKrydderi = nu; BEVAEG[v.ekstra](); } else krydder(v.stemning); }
     return;
   }
   if (roligNu || holdt >= MIN_HOLD || (v.vaegt >= 4 && v.vaegt > nuVaegt && holdt >= HURTIG_HOLD)) { venter = null; sidstStemning = nu; visStemning(v.stemning, v.ekstra, nu, v.vaegt); }
 }
-/* ringen lyser kort op, når der bliver opfanget tale */
-function puls() { $("rund").animate([{ boxShadow: "0 0 0 6px #2a1a35,0 0 0 7px #4a2a5c,0 0 50px rgba(255,95,168,.28)" }, { boxShadow: "0 0 0 6px #ff5fa8,0 0 0 7px #ffb3d6,0 0 70px rgba(255,95,168,.7)" }, { boxShadow: "0 0 0 6px #2a1a35,0 0 0 7px #4a2a5c,0 0 50px rgba(255,95,168,.28)" }], { duration: 700, easing: "ease-out" }); }
+/* ringen lyser kort op, når AI'en har forstået et nøgleord */
+function ringLys() { $("rund").animate([{ boxShadow: "0 0 0 6px #2a1a35,0 0 0 7px #4a2a5c,0 0 50px rgba(255,95,168,.28)" }, { boxShadow: "0 0 0 6px #ff5fa8,0 0 0 7px #ffb3d6,0 0 70px rgba(255,95,168,.7)" }, { boxShadow: "0 0 0 6px #2a1a35,0 0 0 7px #4a2a5c,0 0 50px rgba(255,95,168,.28)" }], { duration: 700, easing: "ease-out" }); }
 function zzz() { const z = document.createElement("span"); z.className = "zzz"; z.textContent = "💤"; z.style.left = (52 + Math.random() * 14) + "%"; $("rund").append(z); setTimeout(() => z.remove(), 2600); }
-let zzzUr = 0, blinkUr = 0;
+let zzzUr = 0, naesteKrydderi = KRYDDER_PAUSE;
 setInterval(() => {
   const nu = Date.now();
   if (!skalLytte) return;
   if (nu - sidstTale >= SOV_EFTER) {
-    if (nuStemning !== "sover") { nuStemning = "sover"; visesSiden = nu; tilbehoer(""); saetAnsigt("😴"); }
+    if (nuStemning !== "sover") { nuStemning = "sover"; visesSiden = nu; tilbehoer(""); grundAnsigt = "😴"; saetAnsigt("😴"); }
     if (nu - zzzUr > 1400) { zzzUr = nu; zzz(); }
     return;
   }
+  if (nuStemning === "sover") { visStemning("vaagner", "", nu, 0); return; }
   vaelg(nu);
-  if (nuStemning === "vaagner" && nu - visesSiden > 1200) { nuStemning = "rolig"; visesSiden = nu; saetAnsigt(tilf(ANSIGTER.rolig)); }
-  if (nuStemning !== "rolig" && nuStemning !== "vaagner" && nu - sidstStemning > ROLIG_EFTER && nu - visesSiden > MIN_HOLD) { nuStemning = "rolig"; visesSiden = nu; tilbehoer(""); saetAnsigt(tilf(ANSIGTER.rolig)); }
-  if (nuStemning === "rolig" && nu - blinkUr > 9000) { blinkUr = nu; if (Math.random() < .4) BEVAEG.blink(); }
-}, 400);
+  const snakker = nu - sidstStemme < 1500;
+  if (nuStemning === "vaagner" && nu - visesSiden > 1000) visStemning(snakker ? "lytter" : "hvile", "", nu, 0);
+  else if (!ROLIGE.includes(nuStemning) && nu - sidstStemning > TIL_HVILE && nu - visesSiden > MIN_HOLD) visStemning(snakker ? "lytter" : "hvile", "", nu, 0);
+  else if (nuStemning === "hvile" && snakker && nu - visesSiden > 1500) visStemning("lytter", "", nu, 0);
+  else if (nuStemning === "lytter" && !snakker && nu - visesSiden > 4000) visStemning("hvile", "", nu, 0);
+  else if (KRYDDERI[nuStemning] && nu - sidstKrydderi > naesteKrydderi && nu - visesSiden > 1500) { krydder(nuStemning); naesteKrydderi = KRYDDER_PAUSE + Math.random() * 2500; }
+}, 300);
 
-/* --- MIKROFON UDEN BIP: appen tager lyden direkte fra mikrofonen (ingen Chrome-talegenkendelse, derfor ingen bip).
-   1) Lyd-stemning: hvert 85. ms måles lyden – snak, grin, høje udbrud og hvisken giver stemning med det samme.
-   2) Whisper-AI (kører på telefonen i en baggrundstråd): hver sætning, der bliver sagt, laves om til tekst og går gennem nøgleordene. --- */
+/* ================= MIKROFON UDEN BIP =================
+   Appen tager lyden direkte fra mikrofonen (ingen Chrome-talegenkendelse, derfor ingen bip).
+   1) Lyd-stemning: hver lydbid (ca. 43 ms) måles – snak, grin, høje udbrud og hvisken giver stemning med det samme.
+   2) Whisper-AI (kører på telefonen i en baggrundstråd): de seneste 3 sekunders tale sendes, så snart AI'en er ledig,
+      så den altid arbejder på det nyeste og ikke kommer bagud. */
 let skalLytte = false, ctx = null, strom = null, proc = null, analyser = null;
 function status(t, kl) { $("status").textContent = t; $("status").className = "status" + (kl ? " " + kl : ""); }
 function saet(v) { $("mic").classList.toggle("lytter", v); $("mic").textContent = v ? "💅" : "🎤"; $("mic").setAttribute("aria-label", v ? "Stop lytning" : "Start lytning"); if (!v) $("lyd").classList.remove("on"); }
@@ -241,32 +277,56 @@ try { const s = localStorage.getItem("lyttesass-sprog"); if (s) $("sprog").value
 $("sprog").addEventListener("change", () => { try { localStorage.setItem("lyttesass-sprog", $("sprog").value); } catch (e) {} });
 const WHISPER_SPROG = { "da-DK": "danish", "en-US": "english", "ar-SA": "arabic", "tr-TR": "turkish", "pl-PL": "polish", "uk-UA": "ukrainian", "de-DE": "german", "es-ES": "spanish", "fa-IR": "persian", "so-SO": "somali" };
 
-/* --- Whisper i en baggrundstråd --- */
+/* --- Whisper i en baggrundstråd. Med grafikchip: «base»-modellen (forstår dansk bedst). Er den for langsom (over 2,2 sek.)
+   eller fejler den, skifter den selv til «tiny». Uden grafikchip: «tiny» på flere processorkerner.
+   Tråden svarer altid på hver lydbid (også når den ikke er klar), så appen aldrig hænger og venter. --- */
 const WORKER_KODE = `
 import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1";
 env.allowLocalModels = false;
-let asr = null;
+let asr = null, gpu = false, model = "", tider = [], fejlI = 0, traade = 1;
+async function hent(navn) {
+  const gl = asr; asr = null; if (gl) { try { await gl.dispose(); } catch (x) {} }
+  const ny = await pipeline("automatic-speech-recognition", navn, {
+    device: gpu ? "webgpu" : "wasm",
+    dtype: gpu ? { encoder_model: "fp32", decoder_model_merged: "q4" } : "q8",
+    progress_callback: (p) => { if (p.status === "progress" && p.total) self.postMessage({ type: "hent", fil: p.file, loaded: p.loaded, total: p.total }); }
+  });
+  await ny(new Float32Array(16000), { language: "danish", task: "transcribe", max_new_tokens: 4 });
+  asr = ny; model = navn; tider = []; fejlI = 0;
+  self.postMessage({ type: "klar", gpu, model, traade });
+}
+async function tilTiny() { gpu = false; self.postMessage({ type: "skifter" }); await hent("onnx-community/whisper-tiny"); }
 self.onmessage = async (e) => {
   const d = e.data;
-  try {
-    if (d.type === "load") {
-      let gpu = false;
-      try { gpu = !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter()); } catch (x) {}
-      const model = gpu ? "onnx-community/whisper-base" : "onnx-community/whisper-tiny";
-      asr = await pipeline("automatic-speech-recognition", model, {
-        device: gpu ? "webgpu" : "wasm",
-        dtype: gpu ? { encoder_model: "fp32", decoder_model_merged: "q4" } : "q8",
-        progress_callback: (p) => { if (p.status === "progress" && p.total) self.postMessage({ type: "hent", fil: p.file, loaded: p.loaded, total: p.total }); }
-      });
-      self.postMessage({ type: "klar", gpu });
-    } else if (d.type === "lyd" && asr) {
-      const out = await asr(d.audio, { language: d.sprog, task: "transcribe" });
-      self.postMessage({ type: "tekst", tekst: (out && out.text) || "", id: d.id });
+  if (d.type === "load") {
+    try {
+      traade = self.crossOriginIsolated && !d.enkelt ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)) : 1;
+      env.backends.onnx.wasm.numThreads = traade;
+      try { gpu = !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter()); } catch (x) { gpu = false; }
+      try { await hent(gpu ? "onnx-community/whisper-base" : "onnx-community/whisper-tiny"); }
+      catch (x) { if (!gpu) throw x; gpu = false; await hent("onnx-community/whisper-tiny"); }
+    } catch (err) { self.postMessage({ type: "loadfejl", traade, besked: String(err && err.message || err) }); }
+  } else if (d.type === "lyd") {
+    if (!asr) { self.postMessage({ type: "tom" }); return; }
+    try {
+      const t0 = performance.now();
+      const out = await asr(d.audio, { language: d.sprog, task: "transcribe", max_new_tokens: 48 });
+      const ms = performance.now() - t0; tider.push(ms); if (tider.length > 4) tider.shift(); fejlI = 0;
+      self.postMessage({ type: "tekst", tekst: (out && out.text) || "", id: d.id, ms });
+      if (model.endsWith("base") && tider.length >= 3 && tider.reduce((a, b) => a + b, 0) / tider.length > 2200) await hent("onnx-community/whisper-tiny");
+    } catch (err) {
+      self.postMessage({ type: "fejl", besked: String(err && err.message || err) });
+      if (gpu && ++fejlI >= 2) { try { await tilTiny(); } catch (x) { self.postMessage({ type: "loadfejl", traade, besked: String(x && x.message || x) }); } }
     }
-  } catch (err) { self.postMessage({ type: "fejl", besked: String(err && err.message || err) }); }
+  }
 };`;
-let worker = null, aiKlar = false, aiOptaget = false, naesteLyd = null, segId = 0;
+let worker = null, aiKlar = false, aiOptaget = false, sendtTid = 0, segId = 0, aiInfo = "", aiTider = [], aiEnkelt = false;
 const hentet = {};
+function aiStatus() {
+  if (!aiKlar || !skalLytte) return;
+  const gns = aiTider.length ? aiTider.reduce((a, b) => a + b, 0) / aiTider.length / 1000 : 0;
+  status("Lytter… " + aiInfo + (gns ? " · " + gns.toFixed(1).replace(".", ",") + " s" : ""), "ok");
+}
 function startAI() {
   if (worker) return;
   try { worker = new Worker(URL.createObjectURL(new Blob([WORKER_KODE], { type: "text/javascript" })), { type: "module" }); }
@@ -274,86 +334,132 @@ function startAI() {
   worker.onmessage = e => {
     const d = e.data;
     if (d.type === "hent") { hentet[d.fil] = [d.loaded, d.total]; let l = 0, t = 0; for (const k in hentet) { l += hentet[k][0]; t += hentet[k][1]; } if (!aiKlar) status("Henter AI-ørerne… " + Math.round(100 * l / t) + " % (kun første gang)"); }
-    else if (d.type === "klar") { aiKlar = true; status(d.gpu ? "Lytter… AI-ørerne er klar ✨" : "Lytter… AI-ørerne kører i sparetilstand", "ok"); sendNaeste(); }
-    else if (d.type === "tekst") { aiOptaget = false; const t = renTekst(d.tekst); if (t) lyt("w" + d.id, t); sendNaeste(); }
-    else if (d.type === "fejl") { aiOptaget = false; if (!aiKlar) status("AI'en kunne ikke hentes – lyd-stemning kører", "fejl"); sendNaeste(); }
+    else if (d.type === "klar") {
+      aiKlar = true; aiOptaget = false; aiTider = [];
+      aiInfo = d.gpu ? (d.model.endsWith("base") ? "AI: stærk ✨" : "AI: hurtig ✨") : "AI: sparetilstand" + (d.traade > 1 ? " (" + d.traade + " kerner)" : "");
+      aiStatus(); if (taltSidenSendt >= .4) sendVindue(Math.min(3, taltSidenSendt + .7));
+    }
+    else if (d.type === "skifter") { aiKlar = false; status("Skifter til hurtigere AI…"); }
+    else if (d.type === "tom") aiOptaget = false;
+    else if (d.type === "tekst") {
+      aiOptaget = false; aiTider.push(d.ms); if (aiTider.length > 5) aiTider.shift(); aiStatus();
+      const t = renTekst(d.tekst); if (t) lyt("w" + d.id, t);
+      if (taltSidenSendt >= .4) sendVindue(Math.min(3, taltSidenSendt + .7));
+    }
+    else if (d.type === "fejl") aiOptaget = false;
+    else if (d.type === "loadfejl") {
+      aiKlar = aiOptaget = false;
+      /* fejlede den med flere processorkerner, prøves én gang mere med én kerne */
+      if (d.traade > 1 && !aiEnkelt) { aiEnkelt = true; worker.terminate(); worker = null; startAI(); }
+      else status("AI'en kunne ikke hentes – lyd-stemning kører", "fejl");
+    }
   };
   worker.onerror = () => { if (!aiKlar) status("AI'en kunne ikke hentes – lyd-stemning kører", "fejl"); };
-  worker.postMessage({ type: "load" });
+  worker.postMessage({ type: "load", enkelt: aiEnkelt });
 }
 /* Whisper finder nogle gange på tekst i stilhed eller musik (fx «Undertekster af …») – det sorteres fra */
 const FANTASI = /(undertekst|tekstning|tekster af|tak fordi (du|i) (så|lyttede|kiggede)|abonn|subscribe|thanks for watching|thank you for watching|amara|www\.|\.com|♪)/i;
 function renTekst(t) { t = String(t || "").trim(); if (t.length < 2 || FANTASI.test(t) || /^(\W|\s)+$/.test(t)) return ""; return t; }
-function sendNaeste() {
-  if (!aiKlar || aiOptaget || !naesteLyd) return;
-  aiOptaget = true; const l = naesteLyd; naesteLyd = null;
-  worker.postMessage({ type: "lyd", audio: l, sprog: WHISPER_SPROG[$("sprog").value] || "danish", id: ++segId }, [l.buffer]);
-}
-function tilWhisper(samples, rate) {
-  const faktor = rate / 16000, n = Math.floor(samples.length / faktor), ud = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const a = Math.floor(i * faktor), b = Math.min(samples.length, Math.floor((i + 1) * faktor)); let s = 0; for (let j = a; j < b; j++) s += samples[j]; ud[i] = s / Math.max(1, b - a); }
-  naesteLyd = ud; sendNaeste();
+
+/* --- de sidste 4 sekunders lyd gemmes i en ring, så AI'en altid kan få det nyeste --- */
+let ring = null, ringPos = 0, ringFyldt = 0, rate = 48000;
+function nyRing(r) { rate = r; ring = new Float32Array(Math.round(r * 4)); ringPos = ringFyldt = 0; }
+function gemRing(buf) { for (let i = 0; i < buf.length; i++) { ring[ringPos] = buf[i]; ringPos = (ringPos + 1) % ring.length; } ringFyldt = Math.min(ring.length, ringFyldt + buf.length); }
+function sidste(sek) { const n = Math.min(ringFyldt, Math.floor(sek * rate)), ud = new Float32Array(n); let p = (ringPos - n + ring.length) % ring.length; for (let i = 0; i < n; i++) { ud[i] = ring[p]; p = (p + 1) % ring.length; } return ud; }
+/* sender de seneste sekunder til AI'en: 16 kHz og jævn lydstyrke */
+function sendVindue(sek) {
+  if (aiOptaget && Date.now() - sendtTid > 15000) aiOptaget = false;
+  if (!aiKlar || aiOptaget || !ring) return;
+  const raa = sidste(sek); if (raa.length < rate * .4) return;
+  const faktor = rate / 16000, n = Math.floor(raa.length / faktor), ud = new Float32Array(n); let top = 0;
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * faktor), b = Math.min(raa.length, Math.floor((i + 1) * faktor)); let s = 0; for (let j = a; j < b; j++) s += raa[j]; ud[i] = s / Math.max(1, b - a); top = Math.max(top, Math.abs(ud[i])); }
+  const gain = Math.min(20, .9 / Math.max(top, 1e-3)); for (let i = 0; i < n; i++) ud[i] *= gain;
+  aiOptaget = true; sendtTid = Date.now(); taltSidenSendt = 0;
+  worker.postMessage({ type: "lyd", audio: ud, sprog: WHISPER_SPROG[$("sprog").value] || "danish", id: ++segId }, [ud.buffer]);
 }
 
-/* --- lyd-analyse: stemmeaktivitet, sætninger til Whisper og lyd-stemning --- */
-let gulv = 0.01, snitStemme = 0, iTale = false, stilleRammer = 0, saetning = [], forRul = [], historik = [], hoejtSiden = 0, hviskSiden = 0;
-const RAMME = 4096;
-function rammeLyd(buf, rate) {
+/* --- lyd-analyse: stemmer, grin, høje udbrud, hvisken og lang snak ---
+   Baggrundslyden måles som de 10 % svageste lydbidder de sidste 8 sekunder. Så bliver den ved med at høre stemmer,
+   også når der bliver snakket uafbrudt (fx en film), fordi der altid er små pauser mellem ordene. */
+const RAMME = 2048, ABS_MIN = .0015;
+let gulv = .003, gulvData = [], gulvN = 0, snitStemme = 0, taltSidenSendt = 0, stilleTid = 0, historik = [], hviskSiden = 0, sidstHvisk = 0, sidstLydStemning = 0, sidstKeder = 0;
+function rammeLyd(buf) {
+  const dur = buf.length / rate, nu = Date.now();
   let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
   const rms = Math.sqrt(sum / buf.length);
-  gulv = rms < gulv ? gulv * .9 + rms * .1 : gulv * .998 + rms * .002;
-  const over = rms / Math.max(gulv, 1e-4), stemme = over > 2.8 && rms > .004;
-  const nu = Date.now(), kopi = new Float32Array(buf);
-  historik.push({ t: nu, v: over }); while (historik.length && nu - historik[0].t > 1800) historik.shift();
-  /* sætninger til Whisper: start ved stemme, slut efter ~0,5 sek. stilhed eller 6 sek. */
+  gulvData.push(rms); if (gulvData.length > Math.round(8 / dur)) gulvData.shift();
+  if (++gulvN % 12 === 0 && gulvData.length >= 20) { const s = gulvData.slice().sort((a, b) => a - b); gulv = Math.max(2e-4, s[Math.floor(s.length * .1)]); }
+  const over = rms / gulv, stemme = over > 2.8 && rms > ABS_MIN, snak = over > 2 && rms > ABS_MIN;
+  gemRing(buf);
+  historik.push({ t: nu, v: over, s: stemme, r: rms }); while (historik.length && nu - historik[0].t > 20000) historik.shift();
+  if (snak) { sidstTale = nu; taltSidenSendt += dur; }
   if (stemme) {
-    sidstTale = nu; $("lyd").classList.add("on");
-    if (!iTale) { iTale = true; saetning = forRul.slice(); }
-    stilleRammer = 0; saetning.push(kopi);
-  } else if (iTale) {
-    saetning.push(kopi); stilleRammer++;
-    if (stilleRammer >= Math.ceil(.5 * rate / RAMME)) afslutSaetning(rate);
-  } else $("lyd").classList.remove("on");
-  if (iTale && saetning.length * RAMME / rate > 6) afslutSaetning(rate, true);
-  forRul.push(kopi); if (forRul.length > 3) forRul.shift();
-  if (stemme) snitStemme = snitStemme ? snitStemme * .97 + rms * .03 : rms;
+    sidstStemme = nu; stilleTid = 0;
+    const k = snitStemme && rms > snitStemme * 2 ? .002 : .03; snitStemme = snitStemme ? snitStemme * (1 - k) + rms * k : rms;
+    $("lyd").classList.add("on");
+    if (nuStemning === "sover") visStemning("vaagner", "", nu, 0);
+  } else { stilleTid += dur; if (stilleTid > .3) $("lyd").classList.remove("on"); }
+  if (taltSidenSendt >= 1.2) sendVindue(3);
+  else if (stilleTid >= .35 && taltSidenSendt >= .4) sendVindue(Math.min(3, taltSidenSendt + .7));
   lydStemning(over, stemme, nu, rms);
 }
-function afslutSaetning(rate, fortsaet) {
-  const laengde = saetning.length * RAMME / rate;
-  if (laengde >= .6) { const alt = new Float32Array(saetning.length * RAMME); saetning.forEach((b, i) => alt.set(b, i * RAMME)); tilWhisper(alt, rate); }
-  saetning = []; if (!fortsaet) { iTale = false; stilleRammer = 0; }
+function lydGiv(st, vaegt, ekstra) { foreslaa({ stemning: st, ekstra: ekstra || "", vaegt }, Date.now()); }
+/* grin-rytme: kraftige stød (8x baggrundslyden og tydeligt højere end almindelig snak) med næsten stille ind imellem og jævn rytme */
+function grinRytme(bidder, minTop) {
+  const top = [];
+  for (let i = 1; i < bidder.length - 1; i++) if (bidder[i].v > 8 && bidder[i].r > snitStemme * 1.6 && bidder[i].v >= bidder[i - 1].v && bidder[i].v >= bidder[i + 1].v) top.push(i);
+  if (top.length < minTop) return false;
+  const afst = [];
+  for (let k = 1; k < top.length; k++) { afst.push(bidder[top[k]].t - bidder[top[k - 1]].t); let min = Infinity; for (let i = top[k - 1]; i <= top[k]; i++) min = Math.min(min, bidder[i].v); if (min > 3) return false; }
+  const gns = afst.reduce((a, b) => a + b, 0) / afst.length, spred = Math.sqrt(afst.reduce((a, b) => a + (b - gns) ** 2, 0) / afst.length);
+  return gns > 140 && gns < 380 && spred < gns * .25;
 }
-/* lyd-stemning: grin = mange korte lydstød i rytme; højt udbrud = meget højt; hvisken = svag stemme længe */
-let sidstLydStemning = 0;
+let chokKandidat = 0;
 function lydStemning(over, stemme, nu, rms) {
-  if (nu - sidstLydStemning < 2500) return;
-  /* grin: mindst 5 kraftige stød (8x baggrundslyden) med næsten stille ind imellem og jævn rytme */
-  const top = []; for (let i = 1; i < historik.length - 1; i++) { const h = historik[i]; if (h.v > 8 && h.v >= historik[i - 1].v && h.v >= historik[i + 1].v) top.push(i); }
-  let grin = false;
-  if (top.length >= 5) {
-    const afst = []; let dyb = true;
-    for (let k = 1; k < top.length; k++) { afst.push(historik[top[k]].t - historik[top[k - 1]].t); let min = Infinity; for (let i = top[k - 1]; i <= top[k]; i++) min = Math.min(min, historik[i].v); if (min > 3) dyb = false; }
-    const gns = afst.reduce((a, b) => a + b, 0) / afst.length, spred = Math.sqrt(afst.reduce((a, b) => a + (b - gns) ** 2, 0) / afst.length);
-    grin = dyb && gns > 140 && gns < 380 && spred < gns * .35;
+  if (nu - sidstLydStemning < 1500) { chokKandidat = 0; return; }
+  /* grin: mindst 5 stød i grin-rytme inden for 1,8 sek. */
+  if (grinRytme(historik.filter(h => nu - h.t <= 1800), 5)) { sidstLydStemning = nu; chokKandidat = 0; lydGiv("griner", 4, tilf(["klap", "hop"])); return; }
+  /* højt udbrud: mindst 5 lydbidder (ca. 0,2 sek.) inden for 0,7 sek., der er 2,5 gange højere end den normale snak.
+     Der ventes 0,45 sek. for at se, om det i stedet er starten på et grin (grin er også højt). */
+  if (!chokKandidat && snitStemme && historik.filter(h => nu - h.t <= 700 && h.s && h.r > snitStemme * 2.5 && h.v > 12).length >= 5) chokKandidat = nu;
+  if (chokKandidat && nu - chokKandidat > 450) {
+    chokKandidat = 0;
+    if (!grinRytme(historik.filter(h => nu - h.t <= 1200), 3)) { sidstLydStemning = nu; lydGiv("chok", 4, "ryst"); return; }
   }
-  if (grin) { sidstLydStemning = nu; lydGiv("griner", 3); return; }
-  /* højt udbrud: mindst 2,5 gange højere end den normale snak de sidste sekunder */
-  if (stemme && snitStemme && rms > snitStemme * 2.5 && over > 12) { if (!hoejtSiden) hoejtSiden = nu; if (nu - hoejtSiden > 400) { sidstLydStemning = nu; hoejtSiden = 0; lydGiv("chok", 2); return; } } else hoejtSiden = 0;
-  if (stemme && over < 4.5) { if (!hviskSiden) hviskSiden = nu; if (nu - hviskSiden > 1800) { sidstLydStemning = nu; hviskSiden = 0; lydGiv("fnis", 1); } } else hviskSiden = 0;
+  /* hvisken: svag, men vedvarende stemme i over 1,5 sek. (små pauser under 0,4 sek. tæller med) = sladder → te 🧋 */
+  if (over > 2 && over < 4.5 && rms > ABS_MIN) { if (!hviskSiden || nu - sidstHvisk > 400) hviskSiden = nu; sidstHvisk = nu; }
+  if (over >= 6) hviskSiden = 0;
+  if (hviskSiden && nu - hviskSiden > 1500 && nu - sidstHvisk < 300) { sidstLydStemning = nu; hviskSiden = 0; lydGiv("nysgerrig", 2, "te"); return; }
+  /* lang snak (over 60 % af de sidste 20 sek.) uden at AI'en har fundet noget i 15 sek.: sassy kedsomhed */
+  if (nu - sidstKeder > 25000 && nu - sidstOrdStemning > 15000 && historik.length && nu - historik[0].t > 18000) {
+    if (historik.filter(h => h.s).length / historik.length > .6) { sidstKeder = sidstLydStemning = nu; lydGiv("keder", 2, tilf(["negle", "oejenrul"])); }
+  }
 }
-function lydGiv(st, vaegt) { const nu = Date.now(); if (nuStemning === "sover") visStemning("vaagner", "", nu, 0); if (!venter || vaegt >= venter.vaegt) venter = { stemning: st, ekstra: "", vaegt, tid: nu }; vaelg(nu); }
+/* emojien bevæger sig i takt med stemmerne (måles 60 gange i sekundet) */
+let pulsN = 0, pulsBuf = null;
+function pulsLoop() {
+  if (!skalLytte || !analyser) { pulsN = 0; $("puls").style.setProperty("--n", "0"); return; }
+  analyser.getFloatTimeDomainData(pulsBuf);
+  let s = 0; for (let i = 0; i < pulsBuf.length; i++) s += pulsBuf[i] * pulsBuf[i];
+  const rms = Math.sqrt(s / pulsBuf.length), over = rms / Math.max(gulv, 1e-4);
+  const maal = nuStemning !== "sover" && over > 2.8 && rms > ABS_MIN ?Math.min(1, Math.max(0, (20 * Math.log10(over) - 8) / 22)) : 0;
+  pulsN += (maal - pulsN) * (maal > pulsN ? .5 : .15);
+  $("puls").style.setProperty("--n", pulsN.toFixed(3));
+  requestAnimationFrame(pulsLoop);
+}
 
 async function startLyd() {
-  strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
+  strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
   ctx = new (window.AudioContext || window.webkitAudioContext)();
+  nyRing(ctx.sampleRate);
   const kilde = ctx.createMediaStreamSource(strom);
+  analyser = ctx.createAnalyser(); analyser.fftSize = 1024; pulsBuf = new Float32Array(analyser.fftSize); kilde.connect(analyser);
   proc = ctx.createScriptProcessor(RAMME, 1, 1);
   const stille = ctx.createGain(); stille.gain.value = 0;
-  proc.onaudioprocess = e => { if (skalLytte) rammeLyd(e.inputBuffer.getChannelData(0), ctx.sampleRate); };
+  proc.onaudioprocess = e => { if (skalLytte) rammeLyd(e.inputBuffer.getChannelData(0)); };
   kilde.connect(proc); proc.connect(stille); stille.connect(ctx.destination);
 }
-function stopLyd() { try { proc && proc.disconnect(); } catch (e) {} try { strom && strom.getTracks().forEach(t => t.stop()); } catch (e) {} try { ctx && ctx.close(); } catch (e) {} proc = strom = ctx = null; iTale = false; saetning = []; }
+function stopLyd() { try { proc && proc.disconnect(); } catch (e) {} try { strom && strom.getTracks().forEach(t => t.stop()); } catch (e) {} try { ctx && ctx.close(); } catch (e) {} proc = strom = ctx = analyser = null; taltSidenSendt = 0; }
 const kanLytte = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 if (!kanLytte) { status("Åbn siden i Chrome", "fejl"); $("mic").disabled = true; }
 $("mic").addEventListener("click", async () => {
@@ -362,23 +468,25 @@ $("mic").addEventListener("click", async () => {
   status("Starter mikrofonen…");
   try { await startLyd(); }
   catch (e) { status("Mikrofonen er ikke tilladt", "fejl"); $("hint").textContent = "Tryk på hængelåsen ved adressen i Chrome → Tilladelser → Mikrofon → Tillad. Genindlæs bagefter."; return; }
-  skalLytte = true; sidstTale = Date.now(); saet(true); status(aiKlar ? "Lytter… sig noget sassy" : "Lytter… (lyd-stemning)", "ok"); startAI();
+  skalLytte = true; sidstTale = Date.now(); saet(true); requestAnimationFrame(pulsLoop);
+  if (aiKlar) aiStatus(); else status("Lytter… (lyd-stemning)", "ok");
+  startAI();
   if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !skalLytte) return;
   if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
   if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+  requestAnimationFrame(pulsLoop);
 });
-/* test: ?test=<lydfil> afspiller en lydfil gennem samme vej som mikrofonen (bruges kun til test) */
+/* test: ?test=<lydfil> afspiller en lydfil gennem samme vej som mikrofonen. ?test=… eller ?hoert=1 viser, hvad AI'en hørte (kun til test) */
+if (/[?&](test|hoert)=/.test(location.search)) { window.__testLog = []; const gl = lyt; lyt = (k, t) => { window.__testLog.push(t); $("hint").textContent = "Hørt: " + window.__testLog.slice(-3).join(" | "); gl(k, t); }; }
 (async () => {
   const url = new URLSearchParams(location.search).get("test"); if (!url) return;
-  let lyd; try { status("Test: henter lydfil…"); const ab = await (await fetch(url)).arrayBuffer(); const tc = new AudioContext(); lyd = await tc.decodeAudioData(ab); }
+  let lyd; try { status("Test: henter lydfil…"); const ab = await (await fetch(url)).arrayBuffer(); lyd = await new AudioContext().decodeAudioData(ab); }
   catch (e) { status("Test: lydfilen kunne ikke hentes: " + e.message, "fejl"); return; }
-  const data = lyd.getChannelData(0), rate = lyd.sampleRate; skalLytte = true; sidstTale = Date.now(); startAI();
-  window.__testLog = []; const gl = lyt; lyt = (k, t) => { window.__testLog.push(t); $("hint").textContent = "Hørt: " + window.__testLog.slice(-3).join(" | "); gl(k, t); };
-  for (let i = 0; i + RAMME <= data.length; i += RAMME) { rammeLyd(data.subarray(i, i + RAMME), rate); await new Promise(r => setTimeout(r, RAMME / rate * 1000)); }
-  for (let k = 0; k < 10; k++) { rammeLyd(new Float32Array(RAMME), rate); await new Promise(r => setTimeout(r, 85)); }
+  const data = lyd.getChannelData(0); nyRing(lyd.sampleRate); skalLytte = true; sidstTale = Date.now(); startAI();
+  for (let i = 0; i + RAMME <= data.length; i += RAMME) { rammeLyd(data.subarray(i, i + RAMME)); await new Promise(r => setTimeout(r, RAMME / rate * 1000)); }
 })();
 
 /* --- fuldskærm og lås --- */
