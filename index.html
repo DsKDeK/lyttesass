@@ -87,7 +87,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
     <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
   </select></div>
   <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 16</b></p>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 17</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -131,10 +131,15 @@ let antal = 0;
 const TAKT = 2340; document.documentElement.style.setProperty("--takt", TAKT + "ms");
 const deler = window.Intl && Intl.Segmenter ? new Intl.Segmenter("da", { granularity: "grapheme" }) : null;
 const tegnAntal = t => deler ? [...deler.segment(t)].length : Array.from(t).length;
+/* linjen i bunden: et punkt kører frem og tilbage (12 sek. pr. tur), og kombien starter der, hvor punktet er */
+const LINJE_TUR = 12000;
+function linjePos() { const f = (Date.now() % LINJE_TUR) / LINJE_TUR; return f < .5 ? f * 4 - 1 : 3 - f * 4; }
 function flyv(kombi) {
   const d = $("rund").clientWidth, linjer = kombi.split("\n"), bred = Math.max(...linjer.map(tegnAntal));
-  const str = Math.min(d * 0.3, (d * 0.72) / (bred * 1.18));
+  const str = Math.min(d * 0.22, (d * 0.52) / (bred * 1.18)), w = str * 1.18 * bred;
+  const plads = Math.max(0, d * 0.43 - w / 2);
   const e = document.createElement("div"); e.className = "flyv"; e.textContent = kombi; e.style.fontSize = str + "px";
+  e.style.left = (linjePos() * plads) + "px";
   e.style.setProperty("--vej", -(d + str * 1.1 * linjer.length + 20) + "px");
   $("scene").append(e); setTimeout(() => e.remove(), TAKT + 200);
 }
@@ -160,11 +165,13 @@ function fund(tekst) { const t = " " + String(tekst).toLowerCase().replace(/[.,!
 const fyret = new Map();
 /* --- tænketid: mens telefonen genkender tale, fyrer den kombier fra det, der blev sagt de sidste 10 sekunder --- */
 const minde = []; let taler = false, talerSiden = 0, sidstVist = 0, sidstLyd = 0;
-/* tavshed = ingen tale lige nu og ingen ny tekst i 2 sekunder. Så stopper alt, og køen tømmes */
+/* tavshed = ingen tale lige nu og ingen ny tekst i 2 sekunder. Så stopper alt, og køen tømmes. Efter 3 sekunders tavshed kommer der zzz */
+const ZZZ = ["💤", "💤💤", "💤💤💤", "💤💅", "💤🎀", "💤✨", "💤💤💅", "🎀💤🎀", "✨💤✨", "💤😌💤"];
 const derTales = () => { const nu = Date.now(); return (taler && nu - talerSiden < 8000) || nu - sidstLyd < 2000; };
 setInterval(() => {
   const nu = Date.now(); while (minde.length && nu - minde[0].tid > 10000) minde.shift();
-  if (!skalLytte || !derTales()) { koe.length = 0; return; }
+  if (!skalLytte) { koe.length = 0; return; }
+  if (!derTales()) { koe.length = 0; if (nu - sidstLyd >= 3000 && nu - sidstVist >= TAKT) { sidstVist = nu; flyv(traek(ZZZ)); } return; }
   if (!minde.length || koe.length || nu - sidstVist < TAKT) return;
   const nyeste = minde.slice(-6), x = nyeste[Math.floor(Math.pow(Math.random(), .6) * nyeste.length)];
   vis([traek(x.m.kombier)], true);
@@ -222,7 +229,7 @@ if (!SR) { status("Åbn siden i Chrome", "fejl"); $("hint").textContent = "Taleg
 $("mic").addEventListener("click", () => {
   if (!SR) return;
   if (skalLytte) { skalLytte = false; if (rec) { try { rec.stop(); } catch (e) {} } if (!aktiv) { saet(false); status("Stoppet. Tryk for at lytte igen"); } return; }
-  skalLytte = true; fejlI = 0; status("Starter mikrofonen…"); start();
+  skalLytte = true; fejlI = 0; sidstLyd = Date.now(); status("Starter mikrofonen…"); start();
   if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
 });
 document.addEventListener("visibilitychange", () => {
