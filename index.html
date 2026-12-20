@@ -383,20 +383,22 @@ function sendVindue(sek) {
    Baggrundslyden måles som de 10 % svageste lydbidder de sidste 8 sekunder. Så bliver den ved med at høre stemmer,
    også når der bliver snakket uafbrudt (fx en film), fordi der altid er små pauser mellem ordene. */
 const RAMME = 2048, ABS_MIN = .0015;
-let gulv = .003, gulvData = [], gulvN = 0, snitStemme = 0, stemmeN = 0, taltSidenSendt = 0, stilleTid = 0, historik = [], hviskSiden = 0, sidstHvisk = 0, sidstLydStemning = 0, sidstKeder = 0;
+let gulv = .003, gulvData = [], gulvN = 0, snitStemme = 0, stemmeN = 0, stemmeData = [], taltSidenSendt = 0, stilleTid = 0, historik = [], hviskSiden = 0, sidstHvisk = 0, sidstLydStemning = 0, sidstKeder = 0;
 function rammeLyd(buf) {
   const dur = buf.length / rate, nu = Date.now();
   let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
   const rms = Math.sqrt(sum / buf.length);
   gulvData.push(rms); if (gulvData.length > Math.round(8 / dur)) gulvData.shift();
   if (++gulvN % 12 === 0 && gulvData.length >= 20) { const s = gulvData.slice().sort((a, b) => a - b); gulv = Math.max(2e-4, s[Math.floor(s.length * .1)]); }
+  /* normal snak = midterste lydstyrke af stemmerne de sidste ca. 10 sek. (et råb eller grin flytter den næsten ikke) */
+  if (gulvN % 12 === 0 && stemmeData.length >= 20) { const s = stemmeData.slice().sort((a, b) => a - b); snitStemme = s[Math.floor(s.length / 2)]; }
   const over = rms / gulv, stemme = over > 2.8 && rms > ABS_MIN, snak = over > 2 && rms > ABS_MIN;
   gemRing(buf);
   historik.push({ t: nu, v: over, s: stemme, r: rms }); while (historik.length && nu - historik[0].t > 20000) historik.shift();
   if (snak) { sidstTale = nu; taltSidenSendt += dur; }
   if (stemme) {
     sidstStemme = nu; stilleTid = 0; stemmeN++;
-    const k = snitStemme && rms > snitStemme * 2 ? .002 : .03; snitStemme = snitStemme ? snitStemme * (1 - k) + rms * k : rms;
+    stemmeData.push(rms); if (stemmeData.length > 240) stemmeData.shift();
     $("lyd").classList.add("on");
     if (nuStemning === "sover") visStemning("vaagner", "", nu, 0);
   } else { stilleTid += dur; if (stilleTid > .3) $("lyd").classList.remove("on"); }
