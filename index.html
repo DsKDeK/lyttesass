@@ -87,7 +87,7 @@ body.laast{touch-action:none;user-select:none;-webkit-user-select:none}
     <option value="da-DK">Dansk</option><option value="en-US">English</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option><option value="de-DE">Deutsch</option><option value="es-ES">Español</option><option value="fa-IR">فارسی</option><option value="so-SO">Soomaali</option>
   </select></div>
   <div class="knaprad"><button class="laas-knap" id="laas" type="button">🔒 Fuldskærm og lås</button></div>
-  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 15</b></p>
+  <p class="hint" id="hint">Vælg sprog, tryk på knappen og tal. «Fuldskærm og lås» viser kun emojierne. Tryk 3 gange på 🔒 i hjørnet for at låse op. <b>Version 16</b></p>
 </div>
 <button class="hjoerne" id="hjoerne" type="button" aria-label="Lås op: tryk 3 gange">🔒</button>
 <div class="slor" id="kode-slor" hidden>
@@ -140,7 +140,7 @@ function flyv(kombi) {
 }
 /* kø: nye kombier fra det, der lige er sagt, kommer forrest; ældre falder bagud og ud */
 const koe = []; let koeUr = null;
-function koer() { if (!koe.length) { koeUr = null; return; } sidstVist = Date.now(); flyv(koe.shift()); koeUr = setTimeout(koer, TAKT); }
+function koer() { if (!koe.length || !derTales()) { koe.length = 0; koeUr = null; return; } sidstVist = Date.now(); flyv(koe.shift()); koeUr = setTimeout(koer, TAKT); }
 function vis(k, fyld) { if (fyld) koe.push(...k); else koe.unshift(...k); koe.length = Math.min(koe.length, 6); if (!koeUr) koer(); antal++; $("tael").textContent = antal + (antal === 1 ? " reaktion" : " reaktioner"); }
 
 /* --- nøgleord: hvert ord, der bliver sagt, fyrer sine egne kombier --- */
@@ -159,11 +159,13 @@ function traek(kombier) {
 function fund(tekst) { const t = " " + String(tekst).toLowerCase().replace(/[.,!?;:"()]/g, " ") + " "; return MATCH.filter(m => m.rx.test(t)); }
 const fyret = new Map();
 /* --- tænketid: mens telefonen genkender tale, fyrer den kombier fra det, der blev sagt de sidste 10 sekunder --- */
-const minde = []; let taler = false, sidstVist = 0, sidstLyd = 0;
+const minde = []; let taler = false, talerSiden = 0, sidstVist = 0, sidstLyd = 0;
+/* tavshed = ingen tale lige nu og ingen ny tekst i 2 sekunder. Så stopper alt, og køen tømmes */
+const derTales = () => { const nu = Date.now(); return (taler && nu - talerSiden < 8000) || nu - sidstLyd < 2000; };
 setInterval(() => {
   const nu = Date.now(); while (minde.length && nu - minde[0].tid > 10000) minde.shift();
-  if (!skalLytte || !minde.length || koe.length) return;
-  if (!(taler || nu - sidstLyd < 3500) || nu - sidstVist < TAKT) return;
+  if (!skalLytte || !derTales()) { koe.length = 0; return; }
+  if (!minde.length || koe.length || nu - sidstVist < TAKT) return;
   const nyeste = minde.slice(-6), x = nyeste[Math.floor(Math.pow(Math.random(), .6) * nyeste.length)];
   vis([traek(x.m.kombier)], true);
 }, 260);
@@ -192,7 +194,7 @@ function start() {
   r.lang = $("sprog").value; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
   const id = ++rk;
   r.onstart = () => { aktiv = true; fejlI = 0; saet(true); status("Lytter… sig noget sassy", "ok"); };
-  r.onspeechstart = () => { taler = true; $("lyd").classList.add("on"); };
+  r.onspeechstart = () => { taler = true; talerSiden = Date.now(); $("lyd").classList.add("on"); };
   r.onspeechend = () => { taler = false; sidstLyd = Date.now(); };
   r.onresult = ev => {
     sidstLyd = Date.now(); $("lyd").classList.add("on");
